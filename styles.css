@@ -63,6 +63,7 @@ h3 { margin-bottom: 0; font-size: 18px; }
 .view-intro p { margin-bottom: 0; color: var(--muted); }
 .nutrition-intro { align-items: end; }
 .date-picker { display: grid; gap: 6px; min-width: 180px; }
+.date-picker input { width: 150px; }
 .nutrition-totals { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; min-height: 44px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); }
 .nutrition-totals strong { color: var(--ink); }
 .add-food-section { margin-top: 24px; padding: 20px; border: 1px solid var(--ink); }
@@ -141,7 +142,7 @@ input::placeholder { color: #888; }
   .view-intro { display: block; }
   .nutrition-intro .date-picker { width: 100%; margin-top: 18px; justify-items: center; }
   .date-picker { min-width: 0; }
-  .date-picker label, .date-picker input { width: 100%; text-align: center; }
+  .date-picker label, .date-picker input { width: 150px; text-align: center; }
   .add-food-section { padding: 16px; }
   .nutrition-totals { font-size: 14px; }
   .summary-cell { padding: 12px 9px; }
