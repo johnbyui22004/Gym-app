@@ -87,6 +87,9 @@ h3 { margin-bottom: 0; font-size: 18px; letter-spacing: -.015em; }
 input, select { width: 100%; min-height: 48px; padding: 11px 13px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--ink); }
 input:hover { border-color: #8ba596; }
 input::placeholder { color: #9aa69f; }
+input[type="date"] { min-width: 0; max-width: 100%; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; padding-inline: 0; background: transparent; }
+input[type="date"]:hover { border-color: var(--accent); }
+.date-picker input[type="date"] { border-bottom-color: var(--line); }
 .button-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .button { min-height: 48px; padding: 11px 18px; border: 1px solid var(--accent); border-radius: 9px; background: var(--accent); color: white; cursor: pointer; font-weight: 750; touch-action: manipulation; transition: background .18s ease, transform .18s ease; }
 .button:hover { background: var(--accent-dark); }
