@@ -9,7 +9,12 @@ const defaultState = {
   bodyweights: []
 };
 
-let state = loadState();
+let state = loadLocalState();
+let supabaseClient = null;
+let currentUser = null;
+let authReady = false;
+let authMode = 'sign-in';
+let authMessage = '';
 let currentView = 'nutrition';
 let selectedFoodDate = today();
 let savedFoodQuery = '';
@@ -20,12 +25,29 @@ let scannerStream = null;
 let scannerFrame = null;
 let scannerStatus = '';
 
-function loadState() {
+function loadLocalState() {
   try { return { ...defaultState, ...(JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}) }; }
   catch { return { ...defaultState }; }
 }
 
-function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+async function saveState() {
+  if (!supabaseClient || !currentUser) return;
+  const { error } = await supabaseClient.from('user_data').upsert({ user_id: currentUser.id, data: state, updated_at: new Date().toISOString() });
+  if (error) console.error('Could not save user data:', error.message);
+}
+
+async function loadUserState(user) {
+  const { data, error } = await supabaseClient.from('user_data').select('data').eq('user_id', user.id).maybeSingle();
+  if (error) throw error;
+  const localState = loadLocalState();
+  if (data?.data) {
+    state = { ...defaultState, ...data.data };
+  } else {
+    state = localState;
+    await saveState();
+  }
+  localStorage.removeItem(STORAGE_KEY);
+}
 function uid() { return `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
 function esc(value = '') { return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char])); }
 function today() {
@@ -60,9 +82,48 @@ function nutrientValue(nutriments, servingKey, baseKey) {
   return Number.isFinite(Number(value)) ? Math.round(Number(value) * 10) / 10 : '';
 }
 
+const FOOD_API_BASE = 'https://world.openfoodfacts.net';
+
+function foodItemFromProduct(product) {
+  const nutriments = product?.nutriments || {};
+  return {
+    id: product?.code || product?.id || uid(),
+    name: product?.product_name || product?.generic_name || '',
+    brand: product?.brands || '',
+    serving: product?.serving_size || 'per 100g',
+    calories: nutrientValue(nutriments, 'energy-kcal_serving', 'energy-kcal_100g') || nutrientValue(nutriments, 'energy-kcal', 'energy-kcal'),
+    protein: nutrientValue(nutriments, 'proteins_serving', 'proteins_100g') || nutrientValue(nutriments, 'proteins', 'proteins'),
+    carbs: nutrientValue(nutriments, 'carbohydrates_serving', 'carbohydrates_100g') || nutrientValue(nutriments, 'carbohydrates', 'carbohydrates'),
+    fats: nutrientValue(nutriments, 'fat_serving', 'fat_100g') || nutrientValue(nutriments, 'fat', 'fat'),
+    fiber: nutrientValue(nutriments, 'fiber_serving', 'fiber_100g') || nutrientValue(nutriments, 'fiber', 'fiber')
+  };
+}
+
+async function lookupFoodBarcode(barcode) {
+  const normalizedBarcode = String(barcode).replace(/\D/g, '');
+  if (!normalizedBarcode) throw new Error('Invalid barcode');
+  const candidates = normalizedBarcode.length === 12 ? [normalizedBarcode, `0${normalizedBarcode}`] : [normalizedBarcode];
+  for (const candidate of candidates) {
+    const response = await fetch(`${FOOD_API_BASE}/api/v2/product/${encodeURIComponent(candidate)}.json`, { headers: { Accept: 'application/json' } });
+    if (!response.ok) continue;
+    const result = await response.json();
+    if (Number(result.status) === 1 && result.product) return foodItemFromProduct({ ...result.product, code: result.code || candidate });
+  }
+  return null;
+}
+
+async function searchFoods(query) {
+  const params = new URLSearchParams({ search_terms: query, search_simple: '1', action: 'process', json: '1', page_size: '8', fields: 'code,product_name,generic_name,brands,serving_size,nutriments' });
+  const response = await fetch(`${FOOD_API_BASE}/cgi/search.pl?${params}`, { headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error('Food search failed');
+  const result = await response.json();
+  return (result.products || []).map(foodItemFromProduct).filter(item => item.name);
+}
+
 function foodSearchResultsMarkup() {
   if (foodSearchStatus === 'loading') return '<p class="search-status" role="status">Searching foods…</p>';
   if (foodSearchStatus === 'error') return '<p class="search-status is-error" role="alert">Food search is unavailable right now. You can still use the manual form below.</p>';
+  if (foodSearchStatus === 'empty-barcode') return '<p class="search-status" role="status">This barcode is not in Open Food Facts. Use the manual form below to add it, or search by the product name.</p>';
   if (foodSearchStatus === 'empty') return '<p class="search-status" role="status">No matching foods found. Try a brand name or a broader search.</p>';
   if (!foodSearchResults.length) return '';
   return `<div class="food-results" aria-label="Food search results">${foodSearchResults.map(item => `<div class="food-result"><div class="food-result-copy"><strong>${esc(item.name)}</strong><p>${esc(item.brand || 'Open Food Facts')}${item.serving ? ` · ${esc(item.serving)}` : ''}</p><span>${esc(macroLine(item) || 'Nutrition details unavailable')}</span></div><button class="button secondary" data-add-api-food="${item.id}" type="button">Add food</button></div>`).join('')}</div>`;
@@ -71,6 +132,28 @@ function foodSearchResultsMarkup() {
 function barcodeScannerMarkup() {
   if (!scannerStatus && !scannerStream) return '';
   return `<div class="barcode-scanner" id="barcode-scanner"><video id="barcode-video" autoplay muted playsinline aria-label="Camera preview for barcode scanning"></video><div class="scanner-controls"><p class="search-status" role="status">${esc(scannerStatus || 'Point your camera at a barcode.')}</p>${scannerStream ? '<button class="text-button" data-stop-scanner type="button">Stop camera</button>' : ''}</div></div>`;
+}
+
+function authMarkup() {
+  if (!authReady) return '<section class="auth-card"><p class="auth-status">Connecting to your account…</p></section>';
+  if (currentUser) return '';
+  if (!supabaseClient) return `<section class="auth-card" aria-labelledby="auth-title"><p class="eyebrow">SETUP REQUIRED</p><h2 id="auth-title">Connect Supabase</h2><p class="auth-copy">${esc(authMessage)}</p></section>`;
+  const isSignIn = authMode === 'sign-in';
+  return `<section class="auth-card" aria-labelledby="auth-title">
+    <div><p class="eyebrow">YOUR PRIVATE TRAINING LOG</p><h2 id="auth-title">${isSignIn ? 'Welcome back' : 'Create your account'}</h2><p class="auth-copy">${isSignIn ? 'Sign in to access your saved nutrition, workouts, and bodyweight history.' : 'Create an account so your training data is saved securely and available when you return.'}</p></div>
+    <form id="auth-form" class="auth-form"><div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required /></div><div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" autocomplete="${isSignIn ? 'current-password' : 'new-password'}" minlength="6" required /></div><button class="button" type="submit">${isSignIn ? 'Sign in' : 'Create account'}</button></form>
+    ${authMessage ? `<p class="auth-message" role="alert">${esc(authMessage)}</p>` : ''}
+    <button class="text-button auth-switch" data-auth-mode="${isSignIn ? 'sign-up' : 'sign-in'}" type="button">${isSignIn ? 'New here? Create an account' : 'Already have an account? Sign in'}</button>
+  </section>`;
+}
+
+function renderShell() {
+  const authShell = document.querySelector('#auth-shell');
+  if (authShell) authShell.innerHTML = authMarkup();
+  document.querySelector('.app-header .storage-note').textContent = currentUser ? 'Synced to your account' : 'Account required';
+  document.querySelector('#sign-out').hidden = !currentUser;
+  document.querySelector('.bottom-nav').hidden = !currentUser;
+  document.querySelector('#app').hidden = !currentUser;
 }
 
 function foodEntriesMarkup(entries) {
@@ -85,6 +168,8 @@ function savedFoodsMarkup() {
 }
 
 function render() {
+  renderShell();
+  if (!currentUser) return;
   document.querySelectorAll('.nav-button').forEach(button => button.classList.toggle('is-active', button.dataset.view === currentView));
   document.querySelector('#app').innerHTML = currentView === 'nutrition' ? nutritionView() : currentView === 'training' ? trainingView() : bodyweightView();
 }
@@ -158,9 +243,21 @@ async function startBarcodeScanner() {
           const barcode = codes[0].rawValue;
           stopBarcodeScanner();
           foodSearchQuery = barcode;
+          foodSearchResults = [];
+          foodSearchStatus = 'loading';
           scannerStatus = '';
           render();
-          document.querySelector('#food-search-form')?.requestSubmit();
+          lookupFoodBarcode(barcode)
+            .then(item => {
+              foodSearchResults = item ? [item] : [];
+              foodSearchStatus = item ? '' : 'empty-barcode';
+              render();
+            })
+            .catch(() => {
+              foodSearchResults = [];
+              foodSearchStatus = 'error';
+              render();
+            });
           return;
         }
       } catch { /* keep scanning while the camera is active */ }
@@ -175,6 +272,16 @@ async function startBarcodeScanner() {
 }
 
 document.addEventListener('click', event => {
+  if (event.target.closest('[data-auth-mode]')) {
+    authMode = event.target.closest('[data-auth-mode]').dataset.authMode;
+    authMessage = '';
+    render();
+    return;
+  }
+  if (event.target.closest('#sign-out')) {
+    supabaseClient?.auth.signOut();
+    return;
+  }
   const nav = event.target.closest('[data-view]');
   if (nav) { stopBarcodeScanner(); scannerStatus = ''; currentView = nav.dataset.view; render(); document.querySelector('#app').focus(); return; }
   if (event.target.closest('[data-start-scanner]')) { startBarcodeScanner(); return; }
@@ -217,21 +324,31 @@ document.addEventListener('input', event => {
 document.addEventListener('submit', event => {
   event.preventDefault();
   const form = event.target; const data = Object.fromEntries(new FormData(form));
+  if (form.id === 'auth-form') {
+    authMessage = '';
+    const authRequest = authMode === 'sign-in'
+      ? supabaseClient.auth.signInWithPassword({ email: data.email, password: data.password })
+      : supabaseClient.auth.signUp({ email: data.email, password: data.password });
+    authRequest.then(({ error }) => {
+      if (error) { authMessage = error.message; render(); return; }
+      if (authMode === 'sign-up') {
+        authMessage = 'Account created. Check your email if confirmation is enabled, then sign in.';
+        render();
+      }
+    }).catch(() => { authMessage = 'Could not connect to Supabase. Check your project URL and anon key.'; render(); });
+    return;
+  }
   if (form.id === 'food-search-form') {
     foodSearchQuery = data.query.trim();
     foodSearchResults = [];
     foodSearchStatus = foodSearchQuery ? 'loading' : '';
     render();
     if (!foodSearchQuery) return;
-    const encodedQuery = encodeURIComponent(foodSearchQuery);
-    fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodedQuery}&search_simple=1&action=process&json=1&page_size=8&fields=code,product_name,brands,serving_size,nutriments`)
-      .then(response => { if (!response.ok) throw new Error('Search failed'); return response.json(); })
-      .then(result => {
-        foodSearchResults = (result.products || []).filter(product => product.product_name).map(product => {
-          const n = product.nutriments || {};
-          return { id: product.code || uid(), name: product.product_name, brand: product.brands, serving: product.serving_size || 'per 100g', calories: nutrientValue(n, 'energy-kcal_serving', 'energy-kcal_100g'), protein: nutrientValue(n, 'proteins_serving', 'proteins_100g'), carbs: nutrientValue(n, 'carbohydrates_serving', 'carbohydrates_100g'), fats: nutrientValue(n, 'fat_serving', 'fat_100g'), fiber: nutrientValue(n, 'fiber_serving', 'fiber_100g') };
-        });
-        foodSearchStatus = foodSearchResults.length ? '' : 'empty';
+    const searchRequest = /^\d{8,14}$/.test(foodSearchQuery) ? lookupFoodBarcode(foodSearchQuery).then(item => item ? [item] : []) : searchFoods(foodSearchQuery);
+    searchRequest
+      .then(results => {
+        foodSearchResults = results;
+        foodSearchStatus = foodSearchResults.length ? '' : (/^\d{8,14}$/.test(foodSearchQuery) ? 'empty-barcode' : 'empty');
         render();
       })
       .catch(() => { foodSearchResults = []; foodSearchStatus = 'error'; render(); });
@@ -252,4 +369,34 @@ document.addEventListener('submit', event => {
   saveState(); render();
 });
 
-render();
+async function bootstrap() {
+  const config = window.SUPABASE_CONFIG || {};
+  if (!window.supabase?.createClient || !config.url || config.url.includes('YOUR_PROJECT') || !config.anonKey || config.anonKey.includes('YOUR_')) {
+    authReady = true;
+    authMessage = 'Add your Supabase project URL and anon key to supabase-config.js to get started.';
+    render();
+    return;
+  }
+  supabaseClient = window.supabase.createClient(config.url, config.anonKey);
+  supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+    currentUser = session?.user || null;
+    if (currentUser) {
+      try { await loadUserState(currentUser); authMessage = ''; }
+      catch (error) { authMessage = `Could not load your saved data: ${error.message}`; }
+    } else {
+      state = defaultState;
+    }
+    authReady = true;
+    render();
+  });
+  const { data } = await supabaseClient.auth.getSession();
+  currentUser = data.session?.user || null;
+  if (currentUser) {
+    try { await loadUserState(currentUser); }
+    catch (error) { authMessage = `Could not load your saved data: ${error.message}`; }
+  }
+  authReady = true;
+  render();
+}
+
+bootstrap();

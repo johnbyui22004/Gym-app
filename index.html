@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="A simple local fitness tracker for nutrition, training, and bodyweight." />
+    <meta name="description" content="A simple fitness tracker for nutrition, training, and bodyweight." />
     <title>Training Log</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -14,9 +14,10 @@
           <p class="eyebrow">PERSONAL FITNESS TRACKER</p>
           <h1>Training Log</h1>
         </div>
-        <p class="storage-note">Saved on this device</p>
+        <div class="account-actions"><p class="storage-note">Account required</p><button id="sign-out" class="text-button" type="button" hidden>Sign out</button></div>
       </header>
 
+      <section id="auth-shell" aria-live="polite"></section>
       <main id="app" tabindex="-1"></main>
 
       <nav class="bottom-nav" aria-label="Primary navigation">
@@ -34,6 +35,8 @@
         </button>
       </nav>
     </div>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="./supabase-config.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

@@ -6,4 +6,16 @@ A minimal fitness tracker with three sections:
 - Training: workouts, exercises, sets, and reps
 - Bodyweight: weight history
 
-Food search uses the public Open Food Facts API and needs an internet connection. The barcode camera uses the browser's native camera API and works from HTTPS or localhost; if camera access is unavailable, type the barcode or food name instead. If search is unavailable or a food is missing, the manual form remains available. All logged data is stored in the browser's local storage under `training-log-v1`. Open `index.html` directly for non-camera use, or serve the folder with any static web server for camera access.
+Food search uses the public Open Food Facts API and needs an internet connection. The barcode camera uses the browser's native camera API and works from HTTPS or localhost; if camera access is unavailable, type the barcode or food name instead. If search is unavailable or a food is missing, the manual form remains available.
+
+## Supabase setup
+
+The app saves each user's complete training log to Supabase.
+
+1. Create a Supabase project.
+2. Run `supabase-schema.sql` in the Supabase SQL Editor.
+3. Copy the project URL and anon key into `supabase-config.js`.
+4. In Supabase Authentication settings, choose whether email confirmation is required.
+5. Serve this folder from a local web server or deploy it as a static site.
+
+Only the logged-in user's row is accessible because the schema enables Row Level Security. The browser uses the public anon key; never add a service-role key to `supabase-config.js`.
