@@ -63,6 +63,11 @@ function macroLine(item) {
   if (item.fiber) parts.push(`${item.fiber}g fiber`);
   return parts.join(' · ');
 }
+function mealLabel(value) { return ({ breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' }[value] || 'Uncategorized'); }
+function servingLabel(item) { return item.servingSize || '1 serving'; }
+function mealOptionsMarkup(selected = 'breakfast') {
+  return ['breakfast', 'lunch', 'dinner'].map(meal => `<option value="${meal}"${selected === meal ? ' selected' : ''}>${mealLabel(meal)}</option>`).join('');
+}
 function nutritionSummaryMarkup(entries) {
   const totals = ['calories', 'protein', 'carbs', 'fats', 'fiber'].reduce((result, key) => {
     result[key] = entries.reduce((sum, item) => sum + Number(item[key] || 0), 0);
@@ -94,14 +99,16 @@ function renderShell() {
 }
 
 function foodEntriesMarkup(entries) {
-  return entries.length ? `<div class="list">${[...entries].reverse().map(item => `<div class="list-item"><div><strong>${esc(item.name)}</strong><p>${formatDate(item.date)}${macroLine(item) ? ` · ${esc(macroLine(item))}` : ''}</p></div><div class="item-actions"><button class="text-button" data-save-food="${item.id}" type="button">Save food</button><button class="text-button" data-delete="foodEntries" data-id="${item.id}" type="button" aria-label="Delete ${esc(item.name)}">Delete</button></div></div>`).join('')}</div>` : empty('No food entries for this date.');
+  if (!entries.length) return empty('No food entries for this date.');
+  const groups = ['breakfast', 'lunch', 'dinner', 'other'].map(meal => ({ meal, entries: [...entries].reverse().filter(item => (item.meal || 'other') === meal) })).filter(group => group.entries.length);
+  return groups.map(group => `<section class="meal-group" aria-labelledby="meal-${group.meal}"><div class="meal-heading"><h4 id="meal-${group.meal}">${group.meal === 'other' ? 'Uncategorized' : mealLabel(group.meal)}</h4><span class="count">${group.entries.length} ${group.entries.length === 1 ? 'entry' : 'entries'}</span></div><div class="list">${group.entries.map(item => `<div class="list-item"><div><strong>${esc(item.name)}</strong><p>${esc(item.servings || 1)} × ${esc(servingLabel(item))}${macroLine(item) ? ` · ${esc(macroLine(item))}` : ''}</p></div><div class="item-actions"><button class="text-button" data-save-food="${item.id}" type="button">Save food</button><button class="text-button" data-delete="foodEntries" data-id="${item.id}" type="button" aria-label="Delete ${esc(item.name)}">Delete</button></div></div>`).join('')}</div></section>`).join('');
 }
 
 function savedFoodsMarkup() {
   const query = savedFoodQuery.trim().toLowerCase();
   const foods = state.savedFoods.filter(item => item.name.toLowerCase().includes(query));
-  if (!foods.length) return empty(query ? 'No saved foods match that search.' : 'Add a food below to build your reusable library.');
-  return `<div class="list">${foods.map(item => `<div class="list-item"><div><strong>${esc(item.name)}</strong><p>${macroLine(item) || 'No nutrition details saved'}</p></div><div class="item-actions"><button class="text-button" data-add-saved-food="${item.id}" type="button">Add to date</button><button class="text-button" data-delete="savedFoods" data-id="${item.id}" type="button">Delete</button></div></div>`).join('')}</div>`;
+  if (!foods.length) return empty(query ? 'No saved foods match that search.' : 'Save a food from your food log to build your reusable library.');
+  return `<div class="list">${foods.map(item => `<div class="list-item saved-food-item"><div><strong>${esc(item.name)}</strong><p>${esc(servingLabel(item))}${macroLine(item) ? ` · ${esc(macroLine(item))}` : ''}</p></div><form class="saved-food-add-form" data-saved-food-form="${item.id}"><label class="sr-only" for="servings-${item.id}">Servings of ${esc(item.name)}</label><input id="servings-${item.id}" name="servings" type="number" min="0.25" step="0.25" value="1" aria-label="Number of servings" /><label class="sr-only" for="meal-${item.id}">Meal for ${esc(item.name)}</label><select id="meal-${item.id}" name="meal" aria-label="Meal">${mealOptionsMarkup()}</select><button class="text-button" type="submit">Add</button><button class="text-button" data-delete="savedFoods" data-id="${item.id}" type="button">Delete</button></form></div>`).join('')}</div>`;
 }
 
 function render() {
@@ -117,12 +124,11 @@ function nutritionView() {
     <div class="view-intro nutrition-intro"><div><h2 id="nutrition-title">Nutrition</h2><p>Keep a simple log of what you eat.</p></div><div class="date-picker"><label for="food-filter-date">Date</label><input id="food-filter-date" type="date" value="${selectedFoodDate}" /></div></div>
     ${nutritionSummaryMarkup(entriesForDate)}
     <section class="section add-food-section" id="food-form"><div class="section-heading"><h3>Add food</h3><span class="count">For ${formatDate(selectedFoodDate)}</span></div>
-      <form id="food-entry-form"><div class="form-grid"><div class="field full"><label for="food-name">Food or meal</label><input id="food-name" name="name" required placeholder="e.g. Greek yogurt" /></div><div class="field"><label for="food-calories">Calories</label><input id="food-calories" name="calories" type="number" min="0" inputmode="numeric" placeholder="0" /></div><div class="field"><label for="food-protein">Protein (g)</label><input id="food-protein" name="protein" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-carbs">Carbs (g)</label><input id="food-carbs" name="carbs" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-fats">Fats (g)</label><input id="food-fats" name="fats" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-fiber">Fiber (g)</label><input id="food-fiber" name="fiber" type="number" min="0" inputmode="decimal" placeholder="0" /></div></div><div class="button-row"><button class="button" type="submit">Add food</button></div></form>
+      <form id="food-entry-form"><div class="form-grid"><div class="field full"><label for="food-name">Food or meal</label><input id="food-name" name="name" required placeholder="e.g. Greek yogurt" /></div><div class="field"><label for="food-serving-size">Serving size</label><input id="food-serving-size" name="servingSize" required placeholder="e.g. 1 cup" /></div><div class="field"><label for="food-meal">Meal</label><select id="food-meal" name="meal">${mealOptionsMarkup()}</select></div><div class="field"><label for="food-calories">Calories per serving</label><input id="food-calories" name="calories" type="number" min="0" inputmode="numeric" placeholder="0" /></div><div class="field"><label for="food-protein">Protein (g)</label><input id="food-protein" name="protein" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-carbs">Carbs (g)</label><input id="food-carbs" name="carbs" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-fats">Fats (g)</label><input id="food-fats" name="fats" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-fiber">Fiber (g)</label><input id="food-fiber" name="fiber" type="number" min="0" inputmode="decimal" placeholder="0" /></div></div><div class="button-row"><button class="button" type="submit">Add food</button></div></form>
     </section>
     <section class="section"><div class="section-heading"><h3>Food log</h3><span class="count">${formatDate(selectedFoodDate)}</span></div><div id="food-entry-list">${foodEntriesMarkup(entriesForDate)}</div></section>
     <details class="section library-panel"><summary><span>Food library</span><span class="count">${state.savedFoods.length} saved</span></summary>
-      <div class="library-content"><p class="helper-text">Search saved foods and add one to ${formatDate(selectedFoodDate)}.</p><div class="field"><label for="saved-food-search">Search saved foods</label><input id="saved-food-search" type="search" value="${esc(savedFoodQuery)}" placeholder="Search by name" autocomplete="off" /></div>
-      <form id="saved-food-form"><div class="form-grid"><div class="field full"><label for="saved-food-name">New saved food</label><input id="saved-food-name" name="name" required placeholder="e.g. Chicken breast" /></div><div class="field"><label for="saved-food-calories">Calories</label><input id="saved-food-calories" name="calories" type="number" min="0" placeholder="0" /></div><div class="field"><label for="saved-food-protein">Protein (g)</label><input id="saved-food-protein" name="protein" type="number" min="0" placeholder="0" /></div><div class="field"><label for="saved-food-carbs">Carbs (g)</label><input id="saved-food-carbs" name="carbs" type="number" min="0" placeholder="0" /></div><div class="field"><label for="saved-food-fats">Fats (g)</label><input id="saved-food-fats" name="fats" type="number" min="0" placeholder="0" /></div><div class="field"><label for="saved-food-fiber">Fiber (g)</label><input id="saved-food-fiber" name="fiber" type="number" min="0" placeholder="0" /></div></div><div class="button-row"><button class="button secondary" type="submit">Add to library</button></div></form>
+      <div class="library-content"><p class="helper-text">Choose servings and a meal to add a saved food to ${formatDate(selectedFoodDate)}.</p><div class="field"><label for="saved-food-search">Search saved foods</label><input id="saved-food-search" type="search" value="${esc(savedFoodQuery)}" placeholder="Search by name" autocomplete="off" /></div>
       <div id="saved-food-list">${savedFoodsMarkup()}</div></div>
     </details>
   </section>`;
@@ -130,7 +136,7 @@ function nutritionView() {
 
 function trainingView() {
   return `<section class="view" aria-labelledby="training-title"><div class="view-intro"><div><h2 id="training-title">Training</h2><p>Keep workouts, exercises, sets, and reps in one simple log.</p></div><button class="button" data-scroll="workout-form" type="button">Log set</button></div>
-    <section class="section" id="workout-form"><div class="section-heading"><h3>Log a set</h3><span class="count">Saved locally</span></div><form id="set-form"><div class="form-grid"><div class="field"><label for="workout-name">Workout</label><input id="workout-name" name="workout" required placeholder="e.g. Upper body" /></div><div class="field"><label for="exercise-name">Exercise</label><input id="exercise-name" name="exercise" required placeholder="e.g. Bench press" /></div><div class="field"><label for="set-date">Date</label><input id="set-date" name="date" type="date" value="${today()}" required /></div><div class="field"><label for="set-number">Set</label><input id="set-number" name="setNumber" type="number" min="1" value="1" required /></div><div class="field"><label for="reps">Reps</label><input id="reps" name="reps" type="number" min="0" required placeholder="0" /></div><div class="field"><label for="weight">Weight <span class="count">(optional)</span></label><input id="weight" name="weight" type="number" min="0" step="any" placeholder="0" /></div></div><div class="button-row"><button class="button" type="submit">Save set</button></div></form></section>
+    <section class="section" id="workout-form"><div class="section-heading"><h3>Log a set</h3><span class="count">Saved to your account</span></div><form id="set-form"><div class="form-grid"><div class="field"><label for="workout-name">Workout</label><input id="workout-name" name="workout" required placeholder="e.g. Upper body" /></div><div class="field"><label for="exercise-name">Exercise</label><input id="exercise-name" name="exercise" required placeholder="e.g. Bench press" /></div><div class="field"><label for="set-date">Date</label><input id="set-date" name="date" type="date" value="${today()}" required /></div><div class="field"><label for="set-number">Set</label><input id="set-number" name="setNumber" type="number" min="1" value="1" required /></div><div class="field"><label for="reps">Reps</label><input id="reps" name="reps" type="number" min="0" required placeholder="0" /></div><div class="field"><label for="weight">Weight <span class="count">(optional)</span></label><input id="weight" name="weight" type="number" min="0" step="any" placeholder="0" /></div></div><div class="button-row"><button class="button" type="submit">Save set</button></div></form></section>
     <section class="section"><div class="section-heading"><h3>Workout overview</h3><span class="count">${state.workouts.length} workouts · ${state.exercises.length} exercises</span></div>${state.workouts.length ? `<div class="list">${[...state.workouts].reverse().map(item => `<div class="list-item"><div><strong>${esc(item.name)}</strong><p>${formatDate(item.date)} · ${item.sets} set${item.sets === 1 ? '' : 's'}</p></div><button class="text-button" data-delete="workouts" data-id="${item.id}" type="button">Delete</button></div>`).join('')}</div>` : empty('Your workout overview will appear here after your first set.')}</section>
     <section class="section"><div class="section-heading"><h3>Sets and reps</h3><span class="count">${state.sets.length} total</span></div>${state.sets.length ? `<div class="list">${[...state.sets].reverse().map(item => `<div class="list-item"><div><strong>${esc(item.exercise)}</strong><p>${esc(item.workout)} · Set ${item.setNumber} · ${item.reps} reps${item.weight ? ` · ${item.weight} weight` : ''}</p></div><button class="text-button" data-delete="sets" data-id="${item.id}" type="button">Delete</button></div>`).join('')}</div>` : empty('No sets recorded yet.')}</section>
   </section>`;
@@ -138,9 +144,9 @@ function trainingView() {
 
 function bodyweightView() {
   const latest = state.bodyweights.at(-1);
-  return `<section class="view" aria-labelledby="bodyweight-title"><div class="view-intro"><div><h2 id="bodyweight-title">Bodyweight</h2><p>Record your weight over time and keep the history on this device.</p></div><button class="button" data-scroll="bodyweight-form" type="button">Add weight</button></div>
+  return `<section class="view" aria-labelledby="bodyweight-title"><div class="view-intro"><div><h2 id="bodyweight-title">Bodyweight</h2><p>Record your weight over time and keep the history on your account.</p></div><button class="button" data-scroll="bodyweight-form" type="button">Add weight</button></div>
     <div class="summary"><div class="summary-cell"><span class="summary-value">${latest ? esc(latest.weight) : '—'}</span><span class="summary-label">Latest weight</span></div><div class="summary-cell"><span class="summary-value">${state.bodyweights.length}</span><span class="summary-label">Entries</span></div><div class="summary-cell"><span class="summary-value">${latest ? formatDate(latest.date) : '—'}</span><span class="summary-label">Last recorded</span></div></div>
-    <section class="section" id="bodyweight-form"><div class="section-heading"><h3>Record bodyweight</h3><span class="count">Saved locally</span></div><form id="bodyweight-entry-form"><div class="form-grid"><div class="field"><label for="bodyweight">Weight</label><input id="bodyweight" name="weight" type="number" min="0" step="any" required placeholder="e.g. 180.5" /></div><div class="field"><label for="bodyweight-date">Date</label><input id="bodyweight-date" name="date" type="date" value="${today()}" required /></div></div><div class="button-row"><button class="button" type="submit">Save bodyweight</button></div></form></section>
+    <section class="section" id="bodyweight-form"><div class="section-heading"><h3>Record bodyweight</h3><span class="count">Saved to your account</span></div><form id="bodyweight-entry-form"><div class="form-grid"><div class="field"><label for="bodyweight">Weight</label><input id="bodyweight" name="weight" type="number" min="0" step="any" required placeholder="e.g. 180.5" /></div><div class="field"><label for="bodyweight-date">Date</label><input id="bodyweight-date" name="date" type="date" value="${today()}" required /></div></div><div class="button-row"><button class="button" type="submit">Save bodyweight</button></div></form></section>
     <section class="section"><div class="section-heading"><h3>Weight history</h3><span class="count">${state.bodyweights.length} total</span></div>${state.bodyweights.length ? `<div class="list">${[...state.bodyweights].reverse().map(item => `<div class="list-item"><div><strong>${esc(item.weight)}</strong><p>${formatDate(item.date)}</p></div><button class="text-button" data-delete="bodyweights" data-id="${item.id}" type="button">Delete</button></div>`).join('')}</div>` : empty('No bodyweight entries yet.')}</section>
   </section>`;
 }
@@ -163,9 +169,17 @@ document.addEventListener('click', event => {
   const deleteButton = event.target.closest('[data-delete]');
   if (deleteButton) { state[deleteButton.dataset.delete] = state[deleteButton.dataset.delete].filter(item => item.id !== deleteButton.dataset.id); saveState(); render(); return; }
   const saveFood = event.target.closest('[data-save-food]');
-  if (saveFood) { const item = state.foodEntries.find(entry => entry.id === saveFood.dataset.saveFood); if (item && !state.savedFoods.some(food => food.name.toLowerCase() === item.name.toLowerCase())) state.savedFoods.push({ ...item, id: uid() }); saveState(); render(); }
-  const addSavedFood = event.target.closest('[data-add-saved-food]');
-  if (addSavedFood) { const item = state.savedFoods.find(food => food.id === addSavedFood.dataset.addSavedFood); if (item) state.foodEntries.push({ ...item, date: selectedFoodDate, id: uid() }); saveState(); render(); }
+  if (saveFood) {
+    const item = state.foodEntries.find(entry => entry.id === saveFood.dataset.saveFood);
+    if (item && !state.savedFoods.some(food => food.name.toLowerCase() === item.name.toLowerCase())) {
+      const servings = Number(item.servings) || 1;
+      const saved = { ...item, id: uid(), servings: 1, meal: undefined, date: undefined };
+      ['calories', 'protein', 'carbs', 'fats', 'fiber'].forEach(key => { saved[key] = Math.round(Number(item[key] || 0) / servings * 10) / 10; });
+      state.savedFoods.push(saved);
+      saveState();
+      render();
+    }
+  }
 });
 
 document.addEventListener('change', event => {
@@ -198,9 +212,17 @@ document.addEventListener('submit', event => {
     return;
   }
   if (form.id === 'food-entry-form') state.foodEntries.push({ ...data, id: uid() });
-  if (form.id === 'saved-food-form') {
-    const duplicate = state.savedFoods.some(item => item.name.toLowerCase() === data.name.trim().toLowerCase());
-    if (!duplicate) state.savedFoods.push({ ...data, name: data.name.trim(), id: uid() });
+  if (form.matches('[data-saved-food-form]')) {
+    const item = state.savedFoods.find(food => food.id === form.dataset.savedFoodForm);
+    const servings = Math.max(0.25, Number(data.servings) || 1);
+    if (item) {
+      const entry = { ...item, date: selectedFoodDate, meal: data.meal, servings, id: uid() };
+      ['calories', 'protein', 'carbs', 'fats', 'fiber'].forEach(key => { entry[key] = Math.round(Number(item[key] || 0) * servings * 10) / 10; });
+      state.foodEntries.push(entry);
+      saveState();
+      render();
+    }
+    return;
   }
   if (form.id === 'bodyweight-entry-form') state.bodyweights.push({ ...data, id: uid() });
   if (form.id === 'set-form') {

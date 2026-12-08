@@ -2,7 +2,7 @@
 
 A minimal fitness tracker with three sections:
 
-- Nutrition: search Open Food Facts for foods, add nutrition in one click, plus manual entries and saved foods
+- Nutrition: manually add foods with serving sizes and meal categories, then reuse saved foods
 - Training: workouts, exercises, sets, and reps
 - Bodyweight: weight history
 

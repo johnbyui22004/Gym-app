@@ -87,6 +87,13 @@ input[type="date"]:hover { border-color: var(--accent); }
 .text-button { min-height: 40px; padding: 7px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 650; }
 .text-button:hover { border-color: var(--accent); color: var(--accent-dark); background: var(--accent-wash); }
 .empty { padding: 20px 0 3px; color: var(--muted); }
+.meal-group + .meal-group { margin-top: 28px; }
+.meal-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.meal-heading h4 { margin: 0; color: var(--accent-dark); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+.saved-food-add-form { display: grid; grid-template-columns: 76px 128px auto auto; align-items: center; gap: 7px; flex-shrink: 0; }
+.saved-food-add-form input, .saved-food-add-form select { min-height: 40px; padding: 7px 8px; font-size: 13px; }
+.saved-food-add-form .text-button { min-height: 40px; padding-inline: 10px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .library-panel { padding: 0 24px; }
 .library-panel summary { display: flex; justify-content: space-between; align-items: center; min-height: 62px; cursor: pointer; font-weight: 750; list-style-position: inside; }
 .library-panel summary::marker { color: var(--accent); }
@@ -123,6 +130,8 @@ input[type="date"]:hover { border-color: var(--accent); }
   .section { padding: 18px; }
   .add-food-section { padding: 18px; }
   .list-item { align-items: stretch; flex-direction: column; gap: 12px; }
+  .saved-food-add-form { grid-template-columns: 1fr 1fr; width: 100%; }
+  .saved-food-add-form .text-button { width: 100%; }
   .item-actions { width: 100%; }
   .item-actions .text-button { flex: 1; }
   .library-panel { padding: 0 18px; }
