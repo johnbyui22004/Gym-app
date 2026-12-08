@@ -66,6 +66,18 @@ h3 { margin-bottom: 0; font-size: 18px; }
 .date-picker input { width: 150px; }
 .nutrition-totals { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; min-height: 44px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); }
 .nutrition-totals strong { color: var(--ink); }
+.food-search-section { padding: 20px; border: 1px solid var(--line); background: var(--soft); }
+.search-row { display: flex; align-items: end; gap: 12px; }
+.search-row .field { flex: 1; }
+.search-row .button { flex-shrink: 0; }
+.search-status { margin: 16px 0 0; color: var(--muted); font-size: 14px; }
+.search-status.is-error { color: var(--ink); }
+.food-results { display: grid; gap: 0; margin-top: 16px; border-top: 1px solid var(--line); }
+.food-result { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.food-result-copy { min-width: 0; }
+.food-result-copy strong, .food-result-copy p, .food-result-copy span { display: block; overflow-wrap: anywhere; }
+.food-result-copy p { margin: 2px 0; color: var(--muted); font-size: 13px; }
+.food-result-copy span { color: var(--muted); font-size: 13px; }
 .add-food-section { margin-top: 24px; padding: 20px; border: 1px solid var(--ink); }
 
 .section { margin-top: 34px; }
@@ -138,18 +150,23 @@ input::placeholder { color: #888; }
   .app-header { padding-top: 24px; flex-direction: column; gap: 10px; }
   .storage-note { white-space: normal; }
   .form-grid { grid-template-columns: 1fr; }
+  .search-row { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .search-row .button { width: 100%; }
   .field.full { grid-column: auto; }
   .view-intro { display: block; }
   .nutrition-intro .date-picker { width: 100%; margin-top: 18px; justify-items: center; }
   .date-picker { min-width: 0; }
   .date-picker label, .date-picker input { width: 150px; text-align: center; }
   .add-food-section { padding: 16px; }
+  .food-search-section { padding: 16px; }
   .nutrition-totals { font-size: 14px; }
   .summary-cell { padding: 12px 9px; }
   .summary-value { font-size: 21px; }
   .list-item { flex-direction: column; align-items: stretch; gap: 12px; }
   .item-actions { width: 100%; }
   .item-actions .text-button { flex: 1; }
+  .food-result { align-items: stretch; flex-direction: column; gap: 10px; }
+  .food-result .button { width: 100%; }
   .button-row .button { width: 100%; }
   .library-content { padding-left: 0; }
   .bottom-nav { padding-bottom: env(safe-area-inset-bottom); }

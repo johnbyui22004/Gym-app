@@ -13,6 +13,9 @@ let state = loadState();
 let currentView = 'nutrition';
 let selectedFoodDate = today();
 let savedFoodQuery = '';
+let foodSearchQuery = '';
+let foodSearchResults = [];
+let foodSearchStatus = '';
 
 function loadState() {
   try { return { ...defaultState, ...(JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}) }; }
@@ -49,6 +52,19 @@ function nutritionSummaryMarkup(entries) {
   return `<div class="nutrition-totals" id="nutrition-summary"><strong>${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}</strong><span>·</span><span>${totals.calories} calories</span><span>·</span><span>${totals.protein}g protein</span><span>·</span><span>${totals.carbs}g carbs</span><span>·</span><span>${totals.fats}g fat</span><span>·</span><span>${totals.fiber}g fiber</span></div>`;
 }
 
+function nutrientValue(nutriments, servingKey, baseKey) {
+  const value = nutriments?.[servingKey] ?? nutriments?.[baseKey];
+  return Number.isFinite(Number(value)) ? Math.round(Number(value) * 10) / 10 : '';
+}
+
+function foodSearchResultsMarkup() {
+  if (foodSearchStatus === 'loading') return '<p class="search-status" role="status">Searching foods…</p>';
+  if (foodSearchStatus === 'error') return '<p class="search-status is-error" role="alert">Food search is unavailable right now. You can still use the manual form below.</p>';
+  if (foodSearchStatus === 'empty') return '<p class="search-status" role="status">No matching foods found. Try a brand name or a broader search.</p>';
+  if (!foodSearchResults.length) return '';
+  return `<div class="food-results" aria-label="Food search results">${foodSearchResults.map(item => `<div class="food-result"><div class="food-result-copy"><strong>${esc(item.name)}</strong><p>${esc(item.brand || 'Open Food Facts')}${item.serving ? ` · ${esc(item.serving)}` : ''}</p><span>${esc(macroLine(item) || 'Nutrition details unavailable')}</span></div><button class="button secondary" data-add-api-food="${item.id}" type="button">Add food</button></div>`).join('')}</div>`;
+}
+
 function foodEntriesMarkup(entries) {
   return entries.length ? `<div class="list">${[...entries].reverse().map(item => `<div class="list-item"><div><strong>${esc(item.name)}</strong><p>${formatDate(item.date)}${macroLine(item) ? ` · ${esc(macroLine(item))}` : ''}</p></div><div class="item-actions"><button class="text-button" data-save-food="${item.id}" type="button">Save food</button><button class="text-button" data-delete="foodEntries" data-id="${item.id}" type="button" aria-label="Delete ${esc(item.name)}">Delete</button></div></div>`).join('')}</div>` : empty('No food entries for this date.');
 }
@@ -70,6 +86,7 @@ function nutritionView() {
   return `<section class="view" aria-labelledby="nutrition-title">
     <div class="view-intro nutrition-intro"><div><h2 id="nutrition-title">Nutrition</h2><p>Keep a simple log of what you eat.</p></div><div class="date-picker"><label for="food-filter-date">Date</label><input id="food-filter-date" type="date" value="${selectedFoodDate}" /></div></div>
     ${nutritionSummaryMarkup(entriesForDate)}
+    <section class="section food-search-section"><div class="section-heading"><h3>Find a food</h3><span class="count">Powered by Open Food Facts</span></div><form id="food-search-form"><div class="search-row"><div class="field"><label for="food-search">Search foods or barcodes</label><input id="food-search" name="query" type="search" value="${esc(foodSearchQuery)}" placeholder="e.g. banana or Cheerios" autocomplete="off" /></div><button class="button" type="submit">Search</button></div></form><div id="food-search-results">${foodSearchResultsMarkup()}</div></section>
     <section class="section add-food-section" id="food-form"><div class="section-heading"><h3>Add food</h3><span class="count">For ${formatDate(selectedFoodDate)}</span></div>
       <form id="food-entry-form"><div class="form-grid"><div class="field full"><label for="food-name">Food or meal</label><input id="food-name" name="name" required placeholder="e.g. Greek yogurt" /></div><div class="field"><label for="food-calories">Calories</label><input id="food-calories" name="calories" type="number" min="0" inputmode="numeric" placeholder="0" /></div><div class="field"><label for="food-protein">Protein (g)</label><input id="food-protein" name="protein" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-carbs">Carbs (g)</label><input id="food-carbs" name="carbs" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-fats">Fats (g)</label><input id="food-fats" name="fats" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-fiber">Fiber (g)</label><input id="food-fiber" name="fiber" type="number" min="0" inputmode="decimal" placeholder="0" /></div></div><div class="button-row"><button class="button" type="submit">Add food</button></div></form>
     </section>
@@ -110,6 +127,19 @@ document.addEventListener('click', event => {
   if (saveFood) { const item = state.foodEntries.find(entry => entry.id === saveFood.dataset.saveFood); if (item && !state.savedFoods.some(food => food.name.toLowerCase() === item.name.toLowerCase())) state.savedFoods.push({ ...item, id: uid() }); saveState(); render(); }
   const addSavedFood = event.target.closest('[data-add-saved-food]');
   if (addSavedFood) { const item = state.savedFoods.find(food => food.id === addSavedFood.dataset.addSavedFood); if (item) state.foodEntries.push({ ...item, date: selectedFoodDate, id: uid() }); saveState(); render(); }
+  const addApiFood = event.target.closest('[data-add-api-food]');
+  if (addApiFood) {
+    const item = foodSearchResults.find(food => food.id === addApiFood.dataset.addApiFood);
+    if (item) {
+      const entry = { ...item, date: selectedFoodDate, id: uid() };
+      delete entry.brand; delete entry.serving;
+      state.foodEntries.push(entry);
+      if (!state.savedFoods.some(food => food.name.toLowerCase() === item.name.toLowerCase())) state.savedFoods.push({ ...entry, id: uid() });
+      saveState();
+      foodSearchStatus = `${item.name} added to ${formatDate(selectedFoodDate)}.`;
+      render();
+    }
+  }
 });
 
 document.addEventListener('change', event => {
@@ -127,6 +157,26 @@ document.addEventListener('input', event => {
 document.addEventListener('submit', event => {
   event.preventDefault();
   const form = event.target; const data = Object.fromEntries(new FormData(form));
+  if (form.id === 'food-search-form') {
+    foodSearchQuery = data.query.trim();
+    foodSearchResults = [];
+    foodSearchStatus = foodSearchQuery ? 'loading' : '';
+    render();
+    if (!foodSearchQuery) return;
+    const encodedQuery = encodeURIComponent(foodSearchQuery);
+    fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodedQuery}&search_simple=1&action=process&json=1&page_size=8&fields=code,product_name,brands,serving_size,nutriments`)
+      .then(response => { if (!response.ok) throw new Error('Search failed'); return response.json(); })
+      .then(result => {
+        foodSearchResults = (result.products || []).filter(product => product.product_name).map(product => {
+          const n = product.nutriments || {};
+          return { id: product.code || uid(), name: product.product_name, brand: product.brands, serving: product.serving_size || 'per 100g', calories: nutrientValue(n, 'energy-kcal_serving', 'energy-kcal_100g'), protein: nutrientValue(n, 'proteins_serving', 'proteins_100g'), carbs: nutrientValue(n, 'carbohydrates_serving', 'carbohydrates_100g'), fats: nutrientValue(n, 'fat_serving', 'fat_100g'), fiber: nutrientValue(n, 'fiber_serving', 'fiber_100g') };
+        });
+        foodSearchStatus = foodSearchResults.length ? '' : 'empty';
+        render();
+      })
+      .catch(() => { foodSearchResults = []; foodSearchStatus = 'error'; render(); });
+    return;
+  }
   if (form.id === 'food-entry-form') state.foodEntries.push({ ...data, id: uid() });
   if (form.id === 'saved-food-form') {
     const duplicate = state.savedFoods.some(item => item.name.toLowerCase() === data.name.trim().toLowerCase());
