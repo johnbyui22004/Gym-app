@@ -139,9 +139,9 @@ input::placeholder { color: #888; }
   .form-grid { grid-template-columns: 1fr; }
   .field.full { grid-column: auto; }
   .view-intro { display: block; }
-  .nutrition-intro .date-picker { width: 100%; margin-top: 18px; }
+  .nutrition-intro .date-picker { width: 100%; margin-top: 18px; justify-items: center; }
   .date-picker { min-width: 0; }
-  .date-picker input { width: 100%; }
+  .date-picker label, .date-picker input { width: 100%; text-align: center; }
   .add-food-section { padding: 16px; }
   .nutrition-totals { font-size: 14px; }
   .summary-cell { padding: 12px 9px; }
