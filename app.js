@@ -22,7 +22,7 @@ let foodSearchQuery = '';
 let foodSearchResults = [];
 let foodSearchStatus = '';
 let scannerStream = null;
-let scannerFrame = null;
+let scannerControls = null;
 let scannerStatus = '';
 
 function loadLocalState() {
@@ -210,63 +210,56 @@ function bodyweightView() {
 }
 
 function stopBarcodeScanner() {
-  if (scannerFrame) cancelAnimationFrame(scannerFrame);
-  scannerFrame = null;
+  if (scannerControls) scannerControls.stop();
+  scannerControls = null;
   if (scannerStream) scannerStream.getTracks().forEach(track => track.stop());
   scannerStream = null;
 }
 
 async function startBarcodeScanner() {
-  if (!('BarcodeDetector' in window)) {
-    scannerStatus = 'Barcode scanning is not supported in this browser. Type the barcode into the search field instead.';
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    scannerStatus = 'Camera scanning requires an HTTPS site. Open the secure https:// version of this site, or type the barcode instead.';
+    render();
+    return;
+  }
+  if (!window.ZXingBrowser?.BrowserMultiFormatReader) {
+    scannerStatus = 'The barcode scanner could not load. Refresh the page or type the barcode instead.';
     render();
     return;
   }
   scannerStatus = 'Starting camera…';
   render();
   try {
-    scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
     const video = document.querySelector('#barcode-video');
     if (!video) return;
-    video.srcObject = scannerStream;
-    await video.play();
+    const reader = new ZXingBrowser.BrowserMultiFormatReader();
+    scannerControls = await reader.decodeFromVideoDevice(undefined, video, (result) => {
+      if (!result?.getText()) return;
+      const barcode = result.getText();
+      stopBarcodeScanner();
+      foodSearchQuery = barcode;
+      foodSearchResults = [];
+      foodSearchStatus = 'loading';
+      scannerStatus = '';
+      render();
+      lookupFoodBarcode(barcode)
+        .then(item => {
+          foodSearchResults = item ? [item] : [];
+          foodSearchStatus = item ? '' : 'empty-barcode';
+          render();
+        })
+        .catch(() => {
+          foodSearchResults = [];
+          foodSearchStatus = 'error';
+          render();
+        });
+    });
+    scannerStream = video.srcObject;
     scannerStatus = 'Point your camera at a barcode.';
     render();
-    const activeVideo = document.querySelector('#barcode-video');
-    activeVideo.srcObject = scannerStream;
-    const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
-    const scan = async () => {
-      if (!scannerStream || !activeVideo) return;
-      try {
-        const codes = await detector.detect(activeVideo);
-        if (codes.length && codes[0].rawValue) {
-          const barcode = codes[0].rawValue;
-          stopBarcodeScanner();
-          foodSearchQuery = barcode;
-          foodSearchResults = [];
-          foodSearchStatus = 'loading';
-          scannerStatus = '';
-          render();
-          lookupFoodBarcode(barcode)
-            .then(item => {
-              foodSearchResults = item ? [item] : [];
-              foodSearchStatus = item ? '' : 'empty-barcode';
-              render();
-            })
-            .catch(() => {
-              foodSearchResults = [];
-              foodSearchStatus = 'error';
-              render();
-            });
-          return;
-        }
-      } catch { /* keep scanning while the camera is active */ }
-      scannerFrame = requestAnimationFrame(scan);
-    };
-    scannerFrame = requestAnimationFrame(scan);
   } catch {
     stopBarcodeScanner();
-    scannerStatus = 'Camera access was blocked. Allow camera access in your browser, or type the barcode into the search field.';
+    scannerStatus = 'Camera access was blocked or unavailable. Allow camera access for this site, or type the barcode into the search field.';
     render();
   }
 }
