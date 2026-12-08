@@ -17,6 +17,7 @@ body {
   background: var(--page);
   color: var(--ink);
   line-height: 1.5;
+  overflow-x: hidden;
 }
 
 button, input, select { font: inherit; }
@@ -131,20 +132,26 @@ input::placeholder { color: #888; }
 
 .notice { margin-top: 16px; padding: 12px; border: 1px solid var(--ink); font-size: 14px; }
 
-@media (max-width: 520px) {
-  .app-shell { padding-left: 16px; padding-right: 16px; }
+@media (max-width: 640px) {
+  .app-shell { padding: 0 16px calc(100px + env(safe-area-inset-bottom)); }
   .app-header { padding-top: 24px; flex-direction: column; gap: 10px; }
   .storage-note { white-space: normal; }
   .form-grid { grid-template-columns: 1fr; }
   .field.full { grid-column: auto; }
   .view-intro { display: block; }
-  .view-intro .button { margin-top: 16px; width: 100%; }
   .nutrition-intro .date-picker { margin-top: 18px; }
   .date-picker { min-width: 0; }
   .add-food-section { padding: 16px; }
+  .nutrition-totals { font-size: 14px; }
   .summary-cell { padding: 12px 9px; }
   .summary-value { font-size: 21px; }
-  .list-item { align-items: flex-start; }
+  .list-item { flex-direction: column; align-items: stretch; gap: 12px; }
+  .item-actions { width: 100%; }
+  .item-actions .text-button { flex: 1; }
+  .button-row .button { width: 100%; }
+  .library-content { padding-left: 0; }
+  .bottom-nav { padding-bottom: env(safe-area-inset-bottom); }
+  .nav-button { min-height: 64px; text-align: center; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
