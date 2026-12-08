@@ -46,8 +46,8 @@ h3 { margin-bottom: 0; font-size: 18px; letter-spacing: -.015em; }
 .view { padding: 42px 0 0; }
 .view-intro { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 28px; }
 .view-intro p { max-width: 520px; margin-bottom: 0; color: var(--muted); }
-.date-picker { display: grid; gap: 7px; min-width: 190px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.date-picker input { width: 100%; min-width: 0; max-width: 100%; display: block; }
+.date-picker { display: grid; gap: 7px; min-width: 190px; min-inline-size: 0; padding: 12px 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.date-picker input[type="date"] { display: block; inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box; }
 .date-picker label, label { color: var(--muted); font-size: 12px; font-weight: 750; letter-spacing: .02em; }
 .nutrition-totals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; margin-bottom: 34px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--line); }
 .nutrition-totals > * { display: flex; align-items: center; min-height: 70px; padding: 12px 15px; background: var(--surface); }
@@ -130,8 +130,9 @@ input::placeholder { color: #9aa69f; }
   .field.full { grid-column: auto; }
   .view-intro { display: block; }
   .view-intro > .button { margin-top: 18px; }
-  .nutrition-intro .date-picker { width: 100%; margin-top: 18px; }
-  .date-picker { min-width: 0; }
+  .nutrition-intro .date-picker { display: block; width: 100%; min-width: 0; margin-top: 18px; }
+  .nutrition-intro .date-picker label { display: block; margin-bottom: 7px; }
+  .nutrition-intro .date-picker input[type="date"] { width: 100%; min-width: 0; max-width: 100%; }
   .search-row { display: grid; grid-template-columns: 1fr; gap: 14px; }
   .search-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .search-actions .button, .button-row .button { width: 100%; }
