@@ -6,7 +6,7 @@ A minimal fitness tracker with three sections:
 - Training: workouts, exercises, sets, and reps
 - Bodyweight: weight history
 
-Food search uses the public Open Food Facts API and needs an internet connection. Barcode scanning uses the device camera and works on HTTPS sites (including a hosted site) or localhost; browsers will block camera access on ordinary HTTP pages. If camera access is unavailable, type the barcode or food name instead. If search is unavailable or a food is missing, the manual form remains available.
+Food entries are added manually and saved to the signed-in user's account. The saved-food library can be used for foods you log regularly.
 
 ## Supabase setup
 

@@ -18,12 +18,6 @@ let authMessage = '';
 let currentView = 'nutrition';
 let selectedFoodDate = today();
 let savedFoodQuery = '';
-let foodSearchQuery = '';
-let foodSearchResults = [];
-let foodSearchStatus = '';
-let scannerStream = null;
-let scannerControls = null;
-let scannerStatus = '';
 
 function loadLocalState() {
   try { return { ...defaultState, ...(JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}) }; }
@@ -77,63 +71,6 @@ function nutritionSummaryMarkup(entries) {
   return `<div class="nutrition-totals" id="nutrition-summary"><strong>${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}</strong><span>·</span><span>${totals.calories} calories</span><span>·</span><span>${totals.protein}g protein</span><span>·</span><span>${totals.carbs}g carbs</span><span>·</span><span>${totals.fats}g fat</span><span>·</span><span>${totals.fiber}g fiber</span></div>`;
 }
 
-function nutrientValue(nutriments, servingKey, baseKey) {
-  const value = nutriments?.[servingKey] ?? nutriments?.[baseKey];
-  return Number.isFinite(Number(value)) ? Math.round(Number(value) * 10) / 10 : '';
-}
-
-const FOOD_API_BASE = 'https://world.openfoodfacts.net';
-
-function foodItemFromProduct(product) {
-  const nutriments = product?.nutriments || {};
-  return {
-    id: product?.code || product?.id || uid(),
-    name: product?.product_name || product?.generic_name || '',
-    brand: product?.brands || '',
-    serving: product?.serving_size || 'per 100g',
-    calories: nutrientValue(nutriments, 'energy-kcal_serving', 'energy-kcal_100g') || nutrientValue(nutriments, 'energy-kcal', 'energy-kcal'),
-    protein: nutrientValue(nutriments, 'proteins_serving', 'proteins_100g') || nutrientValue(nutriments, 'proteins', 'proteins'),
-    carbs: nutrientValue(nutriments, 'carbohydrates_serving', 'carbohydrates_100g') || nutrientValue(nutriments, 'carbohydrates', 'carbohydrates'),
-    fats: nutrientValue(nutriments, 'fat_serving', 'fat_100g') || nutrientValue(nutriments, 'fat', 'fat'),
-    fiber: nutrientValue(nutriments, 'fiber_serving', 'fiber_100g') || nutrientValue(nutriments, 'fiber', 'fiber')
-  };
-}
-
-async function lookupFoodBarcode(barcode) {
-  const normalizedBarcode = String(barcode).replace(/\D/g, '');
-  if (!normalizedBarcode) throw new Error('Invalid barcode');
-  const candidates = normalizedBarcode.length === 12 ? [normalizedBarcode, `0${normalizedBarcode}`] : [normalizedBarcode];
-  for (const candidate of candidates) {
-    const response = await fetch(`${FOOD_API_BASE}/api/v2/product/${encodeURIComponent(candidate)}.json`, { headers: { Accept: 'application/json' } });
-    if (!response.ok) continue;
-    const result = await response.json();
-    if (Number(result.status) === 1 && result.product) return foodItemFromProduct({ ...result.product, code: result.code || candidate });
-  }
-  return null;
-}
-
-async function searchFoods(query) {
-  const params = new URLSearchParams({ search_terms: query, search_simple: '1', action: 'process', json: '1', page_size: '8', fields: 'code,product_name,generic_name,brands,serving_size,nutriments' });
-  const response = await fetch(`${FOOD_API_BASE}/cgi/search.pl?${params}`, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error('Food search failed');
-  const result = await response.json();
-  return (result.products || []).map(foodItemFromProduct).filter(item => item.name);
-}
-
-function foodSearchResultsMarkup() {
-  if (foodSearchStatus === 'loading') return '<p class="search-status" role="status">Searching foods…</p>';
-  if (foodSearchStatus === 'error') return '<p class="search-status is-error" role="alert">Food search is unavailable right now. You can still use the manual form below.</p>';
-  if (foodSearchStatus === 'empty-barcode') return '<p class="search-status" role="status">This barcode is not in Open Food Facts. Use the manual form below to add it, or search by the product name.</p>';
-  if (foodSearchStatus === 'empty') return '<p class="search-status" role="status">No matching foods found. Try a brand name or a broader search.</p>';
-  if (!foodSearchResults.length) return '';
-  return `<div class="food-results" aria-label="Food search results">${foodSearchResults.map(item => `<div class="food-result"><div class="food-result-copy"><strong>${esc(item.name)}</strong><p>${esc(item.brand || 'Open Food Facts')}${item.serving ? ` · ${esc(item.serving)}` : ''}</p><span>${esc(macroLine(item) || 'Nutrition details unavailable')}</span></div><button class="button secondary" data-add-api-food="${item.id}" type="button">Add food</button></div>`).join('')}</div>`;
-}
-
-function barcodeScannerMarkup() {
-  if (!scannerStatus && !scannerStream) return '';
-  return `<div class="barcode-scanner" id="barcode-scanner"><video id="barcode-video" autoplay muted playsinline aria-label="Camera preview for barcode scanning"></video><div class="scanner-controls"><p class="search-status" role="status">${esc(scannerStatus || 'Point your camera at a barcode.')}</p>${scannerStream ? '<button class="text-button" data-stop-scanner type="button">Stop camera</button>' : ''}</div></div>`;
-}
-
 function authMarkup() {
   if (!authReady) return '<section class="auth-card"><p class="auth-status">Connecting to your account…</p></section>';
   if (currentUser) return '';
@@ -179,7 +116,6 @@ function nutritionView() {
   return `<section class="view" aria-labelledby="nutrition-title">
     <div class="view-intro nutrition-intro"><div><h2 id="nutrition-title">Nutrition</h2><p>Keep a simple log of what you eat.</p></div><div class="date-picker"><label for="food-filter-date">Date</label><input id="food-filter-date" type="date" value="${selectedFoodDate}" /></div></div>
     ${nutritionSummaryMarkup(entriesForDate)}
-    <section class="section food-search-section"><div class="section-heading"><h3>Find a food</h3><span class="count">Powered by Open Food Facts</span></div><form id="food-search-form"><div class="search-row"><div class="field"><label for="food-search">Search foods or barcodes</label><input id="food-search" name="query" type="search" value="${esc(foodSearchQuery)}" placeholder="e.g. banana or Cheerios" autocomplete="off" /></div><div class="search-actions"><button class="button" type="submit">Search</button><button class="button secondary" data-start-scanner type="button">Scan barcode</button></div></div></form>${barcodeScannerMarkup()}<div id="food-search-results">${foodSearchResultsMarkup()}</div></section>
     <section class="section add-food-section" id="food-form"><div class="section-heading"><h3>Add food</h3><span class="count">For ${formatDate(selectedFoodDate)}</span></div>
       <form id="food-entry-form"><div class="form-grid"><div class="field full"><label for="food-name">Food or meal</label><input id="food-name" name="name" required placeholder="e.g. Greek yogurt" /></div><div class="field"><label for="food-calories">Calories</label><input id="food-calories" name="calories" type="number" min="0" inputmode="numeric" placeholder="0" /></div><div class="field"><label for="food-protein">Protein (g)</label><input id="food-protein" name="protein" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-carbs">Carbs (g)</label><input id="food-carbs" name="carbs" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-fats">Fats (g)</label><input id="food-fats" name="fats" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-fiber">Fiber (g)</label><input id="food-fiber" name="fiber" type="number" min="0" inputmode="decimal" placeholder="0" /></div></div><div class="button-row"><button class="button" type="submit">Add food</button></div></form>
     </section>
@@ -209,61 +145,6 @@ function bodyweightView() {
   </section>`;
 }
 
-function stopBarcodeScanner() {
-  if (scannerControls) scannerControls.stop();
-  scannerControls = null;
-  if (scannerStream) scannerStream.getTracks().forEach(track => track.stop());
-  scannerStream = null;
-}
-
-async function startBarcodeScanner() {
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    scannerStatus = 'Camera scanning requires an HTTPS site. Open the secure https:// version of this site, or type the barcode instead.';
-    render();
-    return;
-  }
-  if (!window.ZXingBrowser?.BrowserMultiFormatReader) {
-    scannerStatus = 'The barcode scanner could not load. Refresh the page or type the barcode instead.';
-    render();
-    return;
-  }
-  scannerStatus = 'Starting camera…';
-  render();
-  try {
-    const video = document.querySelector('#barcode-video');
-    if (!video) return;
-    const reader = new ZXingBrowser.BrowserMultiFormatReader();
-    scannerControls = await reader.decodeFromVideoDevice(undefined, video, (result) => {
-      if (!result?.getText()) return;
-      const barcode = result.getText();
-      stopBarcodeScanner();
-      foodSearchQuery = barcode;
-      foodSearchResults = [];
-      foodSearchStatus = 'loading';
-      scannerStatus = '';
-      render();
-      lookupFoodBarcode(barcode)
-        .then(item => {
-          foodSearchResults = item ? [item] : [];
-          foodSearchStatus = item ? '' : 'empty-barcode';
-          render();
-        })
-        .catch(() => {
-          foodSearchResults = [];
-          foodSearchStatus = 'error';
-          render();
-        });
-    });
-    scannerStream = video.srcObject;
-    scannerStatus = 'Point your camera at a barcode.';
-    render();
-  } catch {
-    stopBarcodeScanner();
-    scannerStatus = 'Camera access was blocked or unavailable. Allow camera access for this site, or type the barcode into the search field.';
-    render();
-  }
-}
-
 document.addEventListener('click', event => {
   if (event.target.closest('[data-auth-mode]')) {
     authMode = event.target.closest('[data-auth-mode]').dataset.authMode;
@@ -276,9 +157,7 @@ document.addEventListener('click', event => {
     return;
   }
   const nav = event.target.closest('[data-view]');
-  if (nav) { stopBarcodeScanner(); scannerStatus = ''; currentView = nav.dataset.view; render(); document.querySelector('#app').focus(); return; }
-  if (event.target.closest('[data-start-scanner]')) { startBarcodeScanner(); return; }
-  if (event.target.closest('[data-stop-scanner]')) { stopBarcodeScanner(); scannerStatus = ''; render(); return; }
+  if (nav) { currentView = nav.dataset.view; render(); document.querySelector('#app').focus(); return; }
   const scrollButton = event.target.closest('[data-scroll]');
   if (scrollButton) { document.querySelector(`#${scrollButton.dataset.scroll}`).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const deleteButton = event.target.closest('[data-delete]');
@@ -287,19 +166,6 @@ document.addEventListener('click', event => {
   if (saveFood) { const item = state.foodEntries.find(entry => entry.id === saveFood.dataset.saveFood); if (item && !state.savedFoods.some(food => food.name.toLowerCase() === item.name.toLowerCase())) state.savedFoods.push({ ...item, id: uid() }); saveState(); render(); }
   const addSavedFood = event.target.closest('[data-add-saved-food]');
   if (addSavedFood) { const item = state.savedFoods.find(food => food.id === addSavedFood.dataset.addSavedFood); if (item) state.foodEntries.push({ ...item, date: selectedFoodDate, id: uid() }); saveState(); render(); }
-  const addApiFood = event.target.closest('[data-add-api-food]');
-  if (addApiFood) {
-    const item = foodSearchResults.find(food => food.id === addApiFood.dataset.addApiFood);
-    if (item) {
-      const entry = { ...item, date: selectedFoodDate, id: uid() };
-      delete entry.brand; delete entry.serving;
-      state.foodEntries.push(entry);
-      if (!state.savedFoods.some(food => food.name.toLowerCase() === item.name.toLowerCase())) state.savedFoods.push({ ...entry, id: uid() });
-      saveState();
-      foodSearchStatus = `${item.name} added to ${formatDate(selectedFoodDate)}.`;
-      render();
-    }
-  }
 });
 
 document.addEventListener('change', event => {
@@ -329,22 +195,6 @@ document.addEventListener('submit', event => {
         render();
       }
     }).catch(() => { authMessage = 'Could not connect to Supabase. Check your project URL and anon key.'; render(); });
-    return;
-  }
-  if (form.id === 'food-search-form') {
-    foodSearchQuery = data.query.trim();
-    foodSearchResults = [];
-    foodSearchStatus = foodSearchQuery ? 'loading' : '';
-    render();
-    if (!foodSearchQuery) return;
-    const searchRequest = /^\d{8,14}$/.test(foodSearchQuery) ? lookupFoodBarcode(foodSearchQuery).then(item => item ? [item] : []) : searchFoods(foodSearchQuery);
-    searchRequest
-      .then(results => {
-        foodSearchResults = results;
-        foodSearchStatus = foodSearchResults.length ? '' : (/^\d{8,14}$/.test(foodSearchQuery) ? 'empty-barcode' : 'empty');
-        render();
-      })
-      .catch(() => { foodSearchResults = []; foodSearchStatus = 'error'; render(); });
     return;
   }
   if (form.id === 'food-entry-form') state.foodEntries.push({ ...data, id: uid() });
