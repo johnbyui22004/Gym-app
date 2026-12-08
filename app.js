@@ -211,7 +211,7 @@ document.addEventListener('submit', event => {
     }).catch(() => { authMessage = 'Could not connect to Supabase. Check your project URL and anon key.'; render(); });
     return;
   }
-  if (form.id === 'food-entry-form') state.foodEntries.push({ ...data, id: uid() });
+  if (form.id === 'food-entry-form') state.foodEntries.push({ ...data, date: selectedFoodDate, servings: 1, id: uid() });
   if (form.matches('[data-saved-food-form]')) {
     const item = state.savedFoods.find(food => food.id === form.dataset.savedFoodForm);
     const servings = Math.max(0.25, Number(data.servings) || 1);
