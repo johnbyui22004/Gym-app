@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="A simple local fitness tracker for nutrition, training, and bodyweight." />
+    <title>Training Log</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="eyebrow">PERSONAL FITNESS TRACKER</p>
+          <h1>Training Log</h1>
+        </div>
+        <p class="storage-note">Saved on this device</p>
+      </header>
+
+      <main id="app" tabindex="-1"></main>
+
+      <nav class="bottom-nav" aria-label="Primary navigation">
+        <button class="nav-button is-active" data-view="nutrition" type="button">
+          <span>Nutrition</span>
+          <small>Food log</small>
+        </button>
+        <button class="nav-button" data-view="training" type="button">
+          <span>Training</span>
+          <small>Exercises</small>
+        </button>
+        <button class="nav-button" data-view="bodyweight" type="button">
+          <span>Bodyweight</span>
+          <small>History</small>
+        </button>
+      </nav>
+    </div>
+    <script src="./app.js"></script>
+  </body>
+</html>

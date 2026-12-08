@@ -1,0 +1,150 @@
+:root {
+  color-scheme: light;
+  --ink: #111111;
+  --muted: #656565;
+  --line: #d6d6d6;
+  --soft: #f7f7f7;
+  --page: #ffffff;
+  --focus: #111111;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 16px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+button, input, select { font: inherit; }
+button { color: inherit; }
+
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.app-shell {
+  min-height: 100dvh;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 20px 112px;
+}
+
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 36px 0 28px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: .12em;
+  font-weight: 700;
+}
+
+h1, h2, h3, p { margin-top: 0; }
+h1 { margin-bottom: 0; font-size: clamp(28px, 6vw, 42px); line-height: 1.1; letter-spacing: -.03em; }
+h2 { margin-bottom: 8px; font-size: 26px; line-height: 1.15; }
+h3 { margin-bottom: 0; font-size: 18px; }
+
+.storage-note { margin: 2px 0 0; color: var(--muted); font-size: 13px; white-space: nowrap; }
+
+.view { padding: 30px 0 0; }
+.view-intro { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 24px; }
+.view-intro p { margin-bottom: 0; color: var(--muted); }
+.nutrition-intro { align-items: end; }
+.date-picker { display: grid; gap: 6px; min-width: 180px; }
+.nutrition-totals { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; min-height: 44px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); }
+.nutrition-totals strong { color: var(--ink); }
+.add-food-section { margin-top: 24px; padding: 20px; border: 1px solid var(--ink); }
+
+.section { margin-top: 34px; }
+.section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 12px; border-bottom: 1px solid var(--line); padding-bottom: 9px; }
+.section-heading h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; }
+.count { color: var(--muted); font-size: 13px; }
+
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.field { display: grid; gap: 6px; }
+.field.full { grid-column: 1 / -1; }
+label { font-size: 13px; font-weight: 700; }
+input, select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--page);
+}
+input::placeholder { color: #888; }
+
+.button-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.button {
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--ink);
+  color: white;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.button:hover { background: #333; }
+.button.secondary { background: white; color: var(--ink); }
+.button.secondary:hover { background: var(--soft); }
+.button.danger { background: white; color: var(--ink); border-color: var(--line); }
+.button.danger:hover { border-color: var(--ink); }
+
+.list { display: grid; gap: 10px; }
+.list-item { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.list-item p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.item-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.text-button { min-height: 40px; padding: 7px 10px; border: 1px solid var(--line); background: white; cursor: pointer; }
+.text-button:hover { border-color: var(--ink); }
+
+.empty { padding: 20px 0; color: var(--muted); border-bottom: 1px solid var(--line); }
+.library-panel { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.library-panel summary { display: flex; justify-content: space-between; align-items: center; min-height: 56px; cursor: pointer; font-weight: 700; list-style-position: inside; }
+.library-panel summary::marker { font-size: 12px; }
+.library-content { padding: 0 0 22px 24px; }
+.helper-text { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; border: 1px solid var(--ink); background: var(--ink); }
+.summary-cell { padding: 16px; background: white; }
+.summary-value { display: block; font-size: 26px; font-weight: 700; line-height: 1.1; }
+.summary-label { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+
+.bottom-nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 760px; margin: 0 auto; border: 1px solid var(--ink); border-bottom: 0; background: white; }
+.nav-button { min-height: 70px; padding: 10px 8px; border: 0; border-right: 1px solid var(--line); background: white; cursor: pointer; text-align: left; }
+.nav-button:last-child { border-right: 0; }
+.nav-button span, .nav-button small { display: block; }
+.nav-button span { font-weight: 700; }
+.nav-button small { margin-top: 2px; color: var(--muted); font-size: 12px; }
+.nav-button.is-active { background: var(--ink); color: white; }
+.nav-button.is-active small { color: white; }
+
+.notice { margin-top: 16px; padding: 12px; border: 1px solid var(--ink); font-size: 14px; }
+
+@media (max-width: 520px) {
+  .app-shell { padding-left: 16px; padding-right: 16px; }
+  .app-header { padding-top: 24px; flex-direction: column; gap: 10px; }
+  .storage-note { white-space: normal; }
+  .form-grid { grid-template-columns: 1fr; }
+  .field.full { grid-column: auto; }
+  .view-intro { display: block; }
+  .view-intro .button { margin-top: 16px; width: 100%; }
+  .nutrition-intro .date-picker { margin-top: 18px; }
+  .date-picker { min-width: 0; }
+  .add-food-section { padding: 16px; }
+  .summary-cell { padding: 12px 9px; }
+  .summary-value { font-size: 21px; }
+  .list-item { align-items: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
