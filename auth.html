@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Sign in to Training Log." />
+    <title>Sign in · Training Log</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="auth-page">
+    <main class="auth-page-shell">
+      <header class="auth-brand">
+        <p class="eyebrow">PERSONAL FITNESS TRACKER</p>
+        <h1>Training Log</h1>
+        <p>Keep your nutrition, training, and bodyweight history in one place.</p>
+      </header>
+      <section id="auth-shell" class="auth-page-card" aria-live="polite"></section>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="./supabase-config.js"></script>
+    <script src="./auth.js"></script>
+  </body>
+</html>

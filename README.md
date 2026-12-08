@@ -19,3 +19,5 @@ The app saves each user's complete training log to Supabase.
 5. Serve this folder from a local web server or deploy it as a static site.
 
 Only the logged-in user's row is accessible because the schema enables Row Level Security. The browser uses the public anon key; never add a service-role key to `supabase-config.js`.
+
+Authentication is handled on the separate `auth.html` page. The main app redirects unauthenticated visitors there automatically.

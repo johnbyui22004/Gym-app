@@ -272,7 +272,7 @@ document.addEventListener('click', event => {
     return;
   }
   if (event.target.closest('#sign-out')) {
-    supabaseClient?.auth.signOut();
+    supabaseClient?.auth.signOut().then(() => window.location.replace('./auth.html'));
     return;
   }
   const nav = event.target.closest('[data-view]');
@@ -373,6 +373,10 @@ async function bootstrap() {
   supabaseClient = window.supabase.createClient(config.url, config.anonKey);
   supabaseClient.auth.onAuthStateChange(async (_event, session) => {
     currentUser = session?.user || null;
+    if (!currentUser && authReady) {
+      window.location.replace('./auth.html');
+      return;
+    }
     if (currentUser) {
       try { await loadUserState(currentUser); authMessage = ''; }
       catch (error) { authMessage = `Could not load your saved data: ${error.message}`; }
@@ -384,6 +388,10 @@ async function bootstrap() {
   });
   const { data } = await supabaseClient.auth.getSession();
   currentUser = data.session?.user || null;
+  if (!currentUser) {
+    window.location.replace('./auth.html');
+    return;
+  }
   if (currentUser) {
     try { await loadUserState(currentUser); }
     catch (error) { authMessage = `Could not load your saved data: ${error.message}`; }
