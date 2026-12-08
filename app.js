@@ -16,6 +16,9 @@ let savedFoodQuery = '';
 let foodSearchQuery = '';
 let foodSearchResults = [];
 let foodSearchStatus = '';
+let scannerStream = null;
+let scannerFrame = null;
+let scannerStatus = '';
 
 function loadState() {
   try { return { ...defaultState, ...(JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}) }; }
@@ -65,6 +68,11 @@ function foodSearchResultsMarkup() {
   return `<div class="food-results" aria-label="Food search results">${foodSearchResults.map(item => `<div class="food-result"><div class="food-result-copy"><strong>${esc(item.name)}</strong><p>${esc(item.brand || 'Open Food Facts')}${item.serving ? ` · ${esc(item.serving)}` : ''}</p><span>${esc(macroLine(item) || 'Nutrition details unavailable')}</span></div><button class="button secondary" data-add-api-food="${item.id}" type="button">Add food</button></div>`).join('')}</div>`;
 }
 
+function barcodeScannerMarkup() {
+  if (!scannerStatus && !scannerStream) return '';
+  return `<div class="barcode-scanner" id="barcode-scanner"><video id="barcode-video" autoplay muted playsinline aria-label="Camera preview for barcode scanning"></video><div class="scanner-controls"><p class="search-status" role="status">${esc(scannerStatus || 'Point your camera at a barcode.')}</p>${scannerStream ? '<button class="text-button" data-stop-scanner type="button">Stop camera</button>' : ''}</div></div>`;
+}
+
 function foodEntriesMarkup(entries) {
   return entries.length ? `<div class="list">${[...entries].reverse().map(item => `<div class="list-item"><div><strong>${esc(item.name)}</strong><p>${formatDate(item.date)}${macroLine(item) ? ` · ${esc(macroLine(item))}` : ''}</p></div><div class="item-actions"><button class="text-button" data-save-food="${item.id}" type="button">Save food</button><button class="text-button" data-delete="foodEntries" data-id="${item.id}" type="button" aria-label="Delete ${esc(item.name)}">Delete</button></div></div>`).join('')}</div>` : empty('No food entries for this date.');
 }
@@ -86,7 +94,7 @@ function nutritionView() {
   return `<section class="view" aria-labelledby="nutrition-title">
     <div class="view-intro nutrition-intro"><div><h2 id="nutrition-title">Nutrition</h2><p>Keep a simple log of what you eat.</p></div><div class="date-picker"><label for="food-filter-date">Date</label><input id="food-filter-date" type="date" value="${selectedFoodDate}" /></div></div>
     ${nutritionSummaryMarkup(entriesForDate)}
-    <section class="section food-search-section"><div class="section-heading"><h3>Find a food</h3><span class="count">Powered by Open Food Facts</span></div><form id="food-search-form"><div class="search-row"><div class="field"><label for="food-search">Search foods or barcodes</label><input id="food-search" name="query" type="search" value="${esc(foodSearchQuery)}" placeholder="e.g. banana or Cheerios" autocomplete="off" /></div><button class="button" type="submit">Search</button></div></form><div id="food-search-results">${foodSearchResultsMarkup()}</div></section>
+    <section class="section food-search-section"><div class="section-heading"><h3>Find a food</h3><span class="count">Powered by Open Food Facts</span></div><form id="food-search-form"><div class="search-row"><div class="field"><label for="food-search">Search foods or barcodes</label><input id="food-search" name="query" type="search" value="${esc(foodSearchQuery)}" placeholder="e.g. banana or Cheerios" autocomplete="off" /></div><div class="search-actions"><button class="button" type="submit">Search</button><button class="button secondary" data-start-scanner type="button">Scan barcode</button></div></div></form>${barcodeScannerMarkup()}<div id="food-search-results">${foodSearchResultsMarkup()}</div></section>
     <section class="section add-food-section" id="food-form"><div class="section-heading"><h3>Add food</h3><span class="count">For ${formatDate(selectedFoodDate)}</span></div>
       <form id="food-entry-form"><div class="form-grid"><div class="field full"><label for="food-name">Food or meal</label><input id="food-name" name="name" required placeholder="e.g. Greek yogurt" /></div><div class="field"><label for="food-calories">Calories</label><input id="food-calories" name="calories" type="number" min="0" inputmode="numeric" placeholder="0" /></div><div class="field"><label for="food-protein">Protein (g)</label><input id="food-protein" name="protein" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-carbs">Carbs (g)</label><input id="food-carbs" name="carbs" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-fats">Fats (g)</label><input id="food-fats" name="fats" type="number" min="0" inputmode="decimal" placeholder="0" /></div><div class="field"><label for="food-fiber">Fiber (g)</label><input id="food-fiber" name="fiber" type="number" min="0" inputmode="decimal" placeholder="0" /></div></div><div class="button-row"><button class="button" type="submit">Add food</button></div></form>
     </section>
@@ -116,9 +124,61 @@ function bodyweightView() {
   </section>`;
 }
 
+function stopBarcodeScanner() {
+  if (scannerFrame) cancelAnimationFrame(scannerFrame);
+  scannerFrame = null;
+  if (scannerStream) scannerStream.getTracks().forEach(track => track.stop());
+  scannerStream = null;
+}
+
+async function startBarcodeScanner() {
+  if (!('BarcodeDetector' in window)) {
+    scannerStatus = 'Barcode scanning is not supported in this browser. Type the barcode into the search field instead.';
+    render();
+    return;
+  }
+  scannerStatus = 'Starting camera…';
+  render();
+  try {
+    scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    const video = document.querySelector('#barcode-video');
+    if (!video) return;
+    video.srcObject = scannerStream;
+    await video.play();
+    scannerStatus = 'Point your camera at a barcode.';
+    render();
+    const activeVideo = document.querySelector('#barcode-video');
+    activeVideo.srcObject = scannerStream;
+    const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+    const scan = async () => {
+      if (!scannerStream || !activeVideo) return;
+      try {
+        const codes = await detector.detect(activeVideo);
+        if (codes.length && codes[0].rawValue) {
+          const barcode = codes[0].rawValue;
+          stopBarcodeScanner();
+          foodSearchQuery = barcode;
+          scannerStatus = '';
+          render();
+          document.querySelector('#food-search-form')?.requestSubmit();
+          return;
+        }
+      } catch { /* keep scanning while the camera is active */ }
+      scannerFrame = requestAnimationFrame(scan);
+    };
+    scannerFrame = requestAnimationFrame(scan);
+  } catch {
+    stopBarcodeScanner();
+    scannerStatus = 'Camera access was blocked. Allow camera access in your browser, or type the barcode into the search field.';
+    render();
+  }
+}
+
 document.addEventListener('click', event => {
   const nav = event.target.closest('[data-view]');
-  if (nav) { currentView = nav.dataset.view; render(); document.querySelector('#app').focus(); return; }
+  if (nav) { stopBarcodeScanner(); scannerStatus = ''; currentView = nav.dataset.view; render(); document.querySelector('#app').focus(); return; }
+  if (event.target.closest('[data-start-scanner]')) { startBarcodeScanner(); return; }
+  if (event.target.closest('[data-stop-scanner]')) { stopBarcodeScanner(); scannerStatus = ''; render(); return; }
   const scrollButton = event.target.closest('[data-scroll]');
   if (scrollButton) { document.querySelector(`#${scrollButton.dataset.scroll}`).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const deleteButton = event.target.closest('[data-delete]');
