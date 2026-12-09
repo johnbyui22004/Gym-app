@@ -18,6 +18,30 @@ let authMessage = '';
 let currentView = 'nutrition';
 let selectedFoodDate = today();
 let savedFoodQuery = '';
+let selectedTrainingDate = today();
+let exerciseQuery = '';
+let selectedTrainingExercise = '';
+let exerciseSearchOpen = false;
+let draftSets = [{ weight: '', reps: '' }];
+
+const exerciseCatalog = [
+  'Barbell Bench Press', 'Incline Barbell Bench Press', 'Decline Barbell Bench Press', 'Dumbbell Bench Press', 'Incline Dumbbell Press', 'Decline Dumbbell Press', 'Dumbbell Fly', 'Incline Dumbbell Fly', 'Cable Chest Fly', 'Low-to-High Cable Fly', 'High-to-Low Cable Fly', 'Pec Deck Fly', 'Chest Press Machine', 'Incline Chest Press Machine', 'Smith Machine Bench Press', 'Push-Ups', 'Wide-Grip Push-Ups', 'Weighted Push-Ups', 'Chest Dips',
+  'Pull-Ups', 'Chin-Ups', 'Lat Pulldown', 'Close-Grip Lat Pulldown', 'Wide-Grip Lat Pulldown', 'Neutral-Grip Lat Pulldown', 'Seated Cable Row', 'Close-Grip Cable Row', 'Wide-Grip Cable Row', 'Barbell Bent-Over Row', 'Underhand Barbell Row', 'Pendlay Row', 'Single-Arm Dumbbell Row', 'Chest-Supported Row', 'T-Bar Row', 'Machine Row', 'Smith Machine Row', 'Straight-Arm Pulldown', 'Dumbbell Pullover', 'Cable Pullover', 'Inverted Row', 'Rack Pulls',
+  'Seated Dumbbell Shoulder Press', 'Standing Dumbbell Shoulder Press', 'Barbell Overhead Press', 'Arnold Press', 'Machine Shoulder Press', 'Smith Machine Shoulder Press', 'Dumbbell Lateral Raise', 'Cable Lateral Raise', 'Machine Lateral Raise', 'Leaning Cable Lateral Raise', 'Front Dumbbell Raise', 'Front Plate Raise', 'Cable Front Raise', 'Reverse Dumbbell Fly', 'Reverse Pec Deck', 'Cable Rear Delt Fly', 'Face Pulls', 'Upright Rows', 'Cuban Press',
+  'Standing Dumbbell Curl', 'Alternating Dumbbell Curl', 'Seated Dumbbell Curl', 'Incline Dumbbell Curl', 'Hammer Curl', 'Cross-Body Hammer Curl', 'Concentration Curl', 'Preacher Curl', 'EZ-Bar Curl', 'Straight Bar Curl', 'Cable Bicep Curl', 'Single-Arm Cable Curl', 'Bayesian Cable Curl', 'Rope Hammer Curl', 'Spider Curl', 'Machine Bicep Curl', 'Reverse Curl', 'Zottman Curl', 'Drag Curl',
+  'Rope Tricep Pushdown', 'Straight-Bar Tricep Pushdown', 'V-Bar Pushdown', 'Reverse-Grip Pushdown', 'Single-Arm Cable Pushdown', 'Overhead Cable Tricep Extension', 'Overhead Dumbbell Extension', 'Single-Arm Overhead Extension', 'EZ-Bar Skull Crushers', 'Dumbbell Skull Crushers', 'Close-Grip Bench Press', 'Tricep Dips', 'Bench Dips', 'Diamond Push-Ups', 'Machine Tricep Extension', 'JM Press',
+  'Barbell Back Squat', 'Front Squat', 'Goblet Squat', 'Smith Machine Squat', 'Hack Squat', 'Leg Press', 'Single-Leg Leg Press', 'Leg Extension', 'Bulgarian Split Squat', 'Walking Lunges', 'Reverse Lunges', 'Forward Lunges', 'Step-Ups', 'Sissy Squat', 'Pendulum Squat', 'Belt Squat', 'Box Squat',
+  'Romanian Deadlift', 'Conventional Deadlift', 'Sumo Deadlift', 'Stiff-Leg Deadlift', 'Seated Leg Curl', 'Lying Leg Curl', 'Standing Leg Curl', 'Nordic Hamstring Curl', 'Glute Bridge', 'Barbell Hip Thrust', 'Machine Hip Thrust', 'Cable Kickback', 'Glute Kickback Machine', 'Cable Pull-Through', 'Good Mornings', 'Back Extensions', 'Single-Leg Romanian Deadlift', 'Glute Ham Raise',
+  'Standing Calf Raise', 'Seated Calf Raise', 'Leg Press Calf Raise', 'Single-Leg Calf Raise', 'Smith Machine Calf Raise', 'Donkey Calf Raise', 'Bodyweight Calf Raise',
+  'Crunches', 'Reverse Crunches', 'Cable Crunches', 'Machine Crunches', 'Decline Sit-Ups', 'Hanging Leg Raises', 'Hanging Knee Raises', "Captain's Chair Leg Raises", 'Lying Leg Raises', 'Ab Wheel Rollouts', 'Planks', 'Side Planks', 'Russian Twists', 'Bicycle Crunches', 'Flutter Kicks', 'V-Ups', 'Weighted Sit-Ups', 'Pallof Press', 'Dead Bugs', 'Mountain Climbers', 'Woodchoppers',
+  'Wrist Curls', 'Reverse Wrist Curls', 'Dumbbell Wrist Curls', 'Behind-the-Back Wrist Curls', 'Reverse Barbell Curls', "Farmer's Walk", 'Dead Hangs', 'Plate Pinches', 'Grippers', 'Wrist Roller', 'Finger Curls',
+  'Dumbbell Shrugs', 'Barbell Shrugs', 'Smith Machine Shrugs', 'Machine Shrugs', 'Cable Shrugs', 'Neck Flexion', 'Neck Extension', 'Neck Lateral Flexion',
+  'Treadmill Walking', 'Treadmill Running', 'Incline Treadmill Walking', 'Outdoor Running', 'StairMaster', 'Elliptical', 'Stationary Bike', 'Recumbent Bike', 'Rowing Machine', 'SkiErg', 'Jump Rope', 'Battle Ropes', 'Sled Push', 'Sled Pull', 'Box Jumps', 'Burpees', 'Jumping Jacks'
+];
+
+function allExercises() {
+  return [...new Set([...exerciseCatalog, ...state.exercises.map(item => item.name)])].sort((a, b) => a.localeCompare(b));
+}
 
 function loadLocalState() {
   try { return { ...defaultState, ...(JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}) }; }
@@ -135,10 +159,23 @@ function nutritionView() {
 }
 
 function trainingView() {
-  return `<section class="view" aria-labelledby="training-title"><div class="view-intro"><div><h2 id="training-title">Training</h2><p>Keep workouts, exercises, sets, and reps in one simple log.</p></div><button class="button" data-scroll="workout-form" type="button">Log set</button></div>
-    <section class="section" id="workout-form"><div class="section-heading"><h3>Log a set</h3><span class="count">Saved to your account</span></div><form id="set-form"><div class="form-grid"><div class="field"><label for="workout-name">Workout</label><input id="workout-name" name="workout" required placeholder="e.g. Upper body" /></div><div class="field"><label for="exercise-name">Exercise</label><input id="exercise-name" name="exercise" required placeholder="e.g. Bench press" /></div><div class="field"><label for="set-date">Date</label><input id="set-date" name="date" type="date" value="${today()}" required /></div><div class="field"><label for="set-number">Set</label><input id="set-number" name="setNumber" type="number" min="1" value="1" required /></div><div class="field"><label for="reps">Reps</label><input id="reps" name="reps" type="number" min="0" required placeholder="0" /></div><div class="field"><label for="weight">Weight <span class="count">(optional)</span></label><input id="weight" name="weight" type="number" min="0" step="any" placeholder="0" /></div></div><div class="button-row"><button class="button" type="submit">Save set</button></div></form></section>
-    <section class="section"><div class="section-heading"><h3>Workout overview</h3><span class="count">${state.workouts.length} workouts · ${state.exercises.length} exercises</span></div>${state.workouts.length ? `<div class="list">${[...state.workouts].reverse().map(item => `<div class="list-item"><div><strong>${esc(item.name)}</strong><p>${formatDate(item.date)} · ${item.sets} set${item.sets === 1 ? '' : 's'}</p></div><button class="text-button" data-delete="workouts" data-id="${item.id}" type="button">Delete</button></div>`).join('')}</div>` : empty('Your workout overview will appear here after your first set.')}</section>
-    <section class="section"><div class="section-heading"><h3>Sets and reps</h3><span class="count">${state.sets.length} total</span></div>${state.sets.length ? `<div class="list">${[...state.sets].reverse().map(item => `<div class="list-item"><div><strong>${esc(item.exercise)}</strong><p>${esc(item.workout)} · Set ${item.setNumber} · ${item.reps} reps${item.weight ? ` · ${item.weight} weight` : ''}</p></div><button class="text-button" data-delete="sets" data-id="${item.id}" type="button">Delete</button></div>`).join('')}</div>` : empty('No sets recorded yet.')}</section>
+  const daySets = state.sets.filter(item => item.date === selectedTrainingDate);
+  const grouped = daySets.reduce((groups, item) => { (groups[item.exercise] ||= []).push(item); return groups; }, {});
+  const matches = allExercises().filter(name => name.toLowerCase().includes(exerciseQuery.trim().toLowerCase()));
+  const exerciseResults = exerciseSearchOpen && exerciseQuery.trim()
+    ? matches.map(name => `<button class="exercise-option${selectedTrainingExercise === name ? ' is-selected' : ''}" data-exercise-select="${esc(name)}" type="button" role="option" aria-selected="${selectedTrainingExercise === name}">${esc(name)}</button>`).join('')
+    : '';
+  return `<section class="view" aria-labelledby="training-title">
+    <div class="view-intro training-intro"><div><p class="eyebrow">TRAINING DAY</p><h2 id="training-title">Training</h2><p>Build your session one exercise at a time. Everything you add is saved to the selected date.</p></div><div class="date-picker training-date"><label for="training-filter-date">Date</label><input id="training-filter-date" type="date" value="${selectedTrainingDate}" /></div></div>
+    <div class="training-day-banner"><div><span class="count">LOGGING FOR</span><strong>${formatDate(selectedTrainingDate)}</strong></div><span class="training-day-count">${daySets.length} ${daySets.length === 1 ? 'set' : 'sets'} logged</span></div>
+    <section class="section add-training-section" id="workout-form"><div class="section-heading"><div><h3>Add exercise</h3><p class="section-subtitle">Choose an exercise, then record each set separately.</p></div><span class="count">${allExercises().length} exercises</span></div>
+      <form id="set-form"><div class="field exercise-picker"><label for="exercise-search">Exercise</label><input id="exercise-search" name="exercise" value="${esc(exerciseQuery || selectedTrainingExercise)}" autocomplete="off" required placeholder="Search exercises…" aria-controls="exercise-results" aria-autocomplete="list" /><div id="exercise-results" class="exercise-results" role="listbox">${exerciseResults}</div></div>
+        <div class="sets-heading"><span>Sets</span><span>Weight (lbs)</span><span>Reps</span><span></span></div>
+        <div id="draft-sets">${draftSets.map((set, index) => `<div class="set-row"><span class="set-label">Set ${index + 1}</span><input data-set-field="weight" data-set-index="${index}" type="number" min="0" step="any" value="${esc(set.weight)}" placeholder="0" aria-label="Weight for set ${index + 1}" /><input data-set-field="reps" data-set-index="${index}" type="number" min="0" value="${esc(set.reps)}" placeholder="0" required aria-label="Reps for set ${index + 1}" />${draftSets.length > 1 ? `<button class="remove-set" data-remove-set="${index}" type="button" aria-label="Remove set ${index + 1}">×</button>` : '<span class="remove-set-spacer" aria-hidden="true"></span>'}</div>`).join('')}</div>
+        <div class="button-row set-actions"><button class="button secondary" data-add-set type="button">+ Add set</button><button class="button" type="submit">Save exercise</button></div>
+      </form>
+    </section>
+    <section class="section"><div class="section-heading"><div><h3>${formatDate(selectedTrainingDate)}</h3><p class="section-subtitle">Exercises logged for this day</p></div><span class="count">${Object.keys(grouped).length} ${Object.keys(grouped).length === 1 ? 'exercise' : 'exercises'}</span></div>${Object.keys(grouped).length ? `<div class="training-log">${Object.entries(grouped).map(([exercise, sets]) => `<article class="exercise-log"><div class="exercise-log-header"><div><strong>${esc(exercise)}</strong><p>${sets.length} ${sets.length === 1 ? 'set' : 'sets'}</p></div><button class="text-button" data-delete-exercise="${esc(exercise)}" type="button">Delete exercise</button></div><div class="set-table"><div class="set-table-head"><span>Set</span><span>Weight</span><span>Reps</span><span></span></div>${sets.sort((a, b) => Number(a.setNumber) - Number(b.setNumber)).map((item, index) => `<div class="set-table-row"><span>${index + 1}</span><span>${item.weight ? `${esc(item.weight)} lbs` : 'Bodyweight'}</span><strong>${esc(item.reps)}</strong><button class="text-button" data-delete="sets" data-id="${item.id}" type="button" aria-label="Delete set ${index + 1} of ${esc(exercise)}">Delete</button></div>`).join('')}</div></article>`).join('')}</div>` : empty('No exercises logged for this date yet. Start by choosing an exercise above.')}</section>
   </section>`;
 }
 
@@ -152,6 +189,14 @@ function bodyweightView() {
 }
 
 document.addEventListener('click', event => {
+  const clickedOutsideExercisePicker = exerciseSearchOpen && !event.target.closest('.exercise-picker');
+  if (clickedOutsideExercisePicker) exerciseSearchOpen = false;
+  if (event.target.id === 'exercise-search' && exerciseQuery.trim() && !exerciseSearchOpen) {
+    exerciseSearchOpen = true;
+    render();
+    document.querySelector('#exercise-search')?.focus();
+    return;
+  }
   if (event.target.closest('[data-auth-mode]')) {
     authMode = event.target.closest('[data-auth-mode]').dataset.authMode;
     authMessage = '';
@@ -166,6 +211,13 @@ document.addEventListener('click', event => {
   if (nav) { currentView = nav.dataset.view; render(); document.querySelector('#app').focus(); return; }
   const scrollButton = event.target.closest('[data-scroll]');
   if (scrollButton) { document.querySelector(`#${scrollButton.dataset.scroll}`).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const exerciseOption = event.target.closest('[data-exercise-select]');
+  if (exerciseOption) { selectedTrainingExercise = exerciseOption.dataset.exerciseSelect; exerciseQuery = selectedTrainingExercise; exerciseSearchOpen = false; render(); document.querySelector('#exercise-search')?.focus(); return; }
+  if (event.target.closest('[data-add-set]')) { draftSets.push({ weight: '', reps: '' }); render(); document.querySelector(`[data-set-field="reps"][data-set-index="${draftSets.length - 1}"]`)?.focus(); return; }
+  const removeSet = event.target.closest('[data-remove-set]');
+  if (removeSet) { draftSets.splice(Number(removeSet.dataset.removeSet), 1); render(); return; }
+  const deleteExercise = event.target.closest('[data-delete-exercise]');
+  if (deleteExercise) { state.sets = state.sets.filter(item => !(item.date === selectedTrainingDate && item.exercise === deleteExercise.dataset.deleteExercise)); saveState(); render(); return; }
   const deleteButton = event.target.closest('[data-delete]');
   if (deleteButton) { state[deleteButton.dataset.delete] = state[deleteButton.dataset.delete].filter(item => item.id !== deleteButton.dataset.id); saveState(); render(); return; }
   const saveFood = event.target.closest('[data-save-food]');
@@ -180,10 +232,22 @@ document.addEventListener('click', event => {
       render();
     }
   }
+  if (clickedOutsideExercisePicker) render();
+});
+
+document.addEventListener('keydown', event => {
+  if (event.target.id !== 'exercise-search' || event.key !== 'Enter') return;
+  event.preventDefault();
+  const match = allExercises().find(name => name.toLowerCase() === exerciseQuery.trim().toLowerCase())
+    || allExercises().find(name => name.toLowerCase().includes(exerciseQuery.trim().toLowerCase()));
+  if (match) { selectedTrainingExercise = match; exerciseQuery = match; }
+  exerciseSearchOpen = false;
+  render();
 });
 
 document.addEventListener('change', event => {
   if (event.target.id === 'food-filter-date') { selectedFoodDate = event.target.value || today(); render(); }
+  if (event.target.id === 'training-filter-date') { selectedTrainingDate = event.target.value || today(); selectedTrainingExercise = ''; exerciseQuery = ''; exerciseSearchOpen = false; draftSets = [{ weight: '', reps: '' }]; render(); }
 });
 
 document.addEventListener('input', event => {
@@ -192,6 +256,18 @@ document.addEventListener('input', event => {
     const list = document.querySelector('#saved-food-list');
     if (list) list.innerHTML = savedFoodsMarkup();
   }
+  if (event.target.id === 'exercise-search') {
+    exerciseQuery = event.target.value;
+    exerciseSearchOpen = Boolean(exerciseQuery.trim());
+    selectedTrainingExercise = allExercises().find(name => name.toLowerCase() === exerciseQuery.trim().toLowerCase()) || '';
+    const results = document.querySelector('#exercise-results');
+    if (results) {
+      const matches = allExercises().filter(name => name.toLowerCase().includes(exerciseQuery.trim().toLowerCase()));
+      results.innerHTML = matches.map(name => `<button class="exercise-option${selectedTrainingExercise === name ? ' is-selected' : ''}" data-exercise-select="${esc(name)}" type="button" role="option" aria-selected="${selectedTrainingExercise === name}">${esc(name)}</button>`).join('');
+    }
+  }
+  const setField = event.target.closest('[data-set-field]');
+  if (setField) draftSets[Number(setField.dataset.setIndex)][setField.dataset.setField] = setField.value;
 });
 
 document.addEventListener('submit', event => {
@@ -226,10 +302,17 @@ document.addEventListener('submit', event => {
   }
   if (form.id === 'bodyweight-entry-form') state.bodyweights.push({ ...data, id: uid() });
   if (form.id === 'set-form') {
-    const set = { ...data, id: uid() }; state.sets.push(set);
-    if (!state.exercises.some(item => item.name.toLowerCase() === data.exercise.toLowerCase())) state.exercises.push({ name: data.exercise, id: uid() });
-    const workout = state.workouts.find(item => item.name.toLowerCase() === data.workout.toLowerCase() && item.date === data.date);
-    if (workout) workout.sets += 1; else state.workouts.push({ id: uid(), name: data.workout, date: data.date, sets: 1 });
+    const exercise = selectedTrainingExercise || data.exercise.trim();
+    if (!exercise) return;
+    const validSets = draftSets.filter(set => set.reps !== '').map((set, index) => ({ ...set, exercise, date: selectedTrainingDate, setNumber: index + 1, id: uid() }));
+    state.sets.push(...validSets);
+    if (!state.exercises.some(item => item.name.toLowerCase() === exercise.toLowerCase())) state.exercises.push({ name: exercise, id: uid() });
+    const workout = state.workouts.find(item => item.name.toLowerCase() === 'training' && item.date === selectedTrainingDate);
+    if (workout) workout.sets += validSets.length; else state.workouts.push({ id: uid(), name: 'Training', date: selectedTrainingDate, sets: validSets.length });
+    selectedTrainingExercise = '';
+    exerciseQuery = '';
+    exerciseSearchOpen = false;
+    draftSets = [{ weight: '', reps: '' }];
   }
   saveState(); render();
 });
